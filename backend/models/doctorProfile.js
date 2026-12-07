@@ -40,6 +40,7 @@ const doctorProfileSchema = new mongoose.Schema(
     clinicAddress: { type: String },
 
     isApproved: { type: Boolean, default: false },
+    isOnline: { type: Boolean, default: true }, // offline = not taking new bookings
 
     weeklyAvailability: [availabilitySchema],
     nmcRegistrationNumber: { type: String },

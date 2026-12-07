@@ -126,10 +126,8 @@ const signupDoctor = async (req, res) => {
       throw error;
     }
 
-    req.session.userId = doctor._id;
-    req.session.role = doctor.role;
-
-    res.status(201).json({ success: true, message: 'Doctor signed up successfully' });
+    // no session here: the doctor can log in only after an admin approves the account
+    res.status(201).json({ success: true, message: 'Signed up successfully. Your account is pending admin approval.' });
 
   } catch (error) {
     console.log(error);
@@ -154,6 +152,13 @@ const login = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Invalid credentials' });
+    }
+
+    if (user.role === 'doctor') {
+      const profile = await doctorProfileModel.findOne({ user: user._id });
+      if (!profile || !profile.isApproved) {
+        return res.status(403).json({ success: false, message: 'Your account is pending admin approval' });
+      }
     }
 
     req.session.userId = user._id;

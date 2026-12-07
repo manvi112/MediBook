@@ -5,9 +5,29 @@ import { availableSlotsCheck } from '../utils/availableSlotsCheck.js';
 import userModel from '../models/user.js';
 
 
+const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 export const getAllDoctors = async (req, res) => {
   try {
-    const doctors = await doctorProfileModel.find({ isApproved: true }).populate('user', '-password');
+    const { specialization, city, name } = req.query;
+    const filter = { isApproved: true };
+
+    if (specialization) filter.specialization = new RegExp(escapeRegex(String(specialization)), 'i');
+    if (city) filter.city = new RegExp(escapeRegex(String(city)), 'i');
+
+    // the name lives on the User document, so find matching doctor users first
+    if (name) {
+      const matchingUsers = await userModel
+        .find({ role: 'doctor', name: new RegExp(escapeRegex(String(name)), 'i') })
+        .select('_id');
+      filter.user = { $in: matchingUsers.map(u => u._id) };
+    }
+
+    const doctors = await doctorProfileModel
+      .find(filter)
+      .select('-documents')
+      .populate('user', 'name');
+
     res.status(200).json({ success: true, doctors });
   } catch (error) {
     console.log(error);
@@ -21,7 +41,10 @@ export const getDoctorById = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    const doctor = await doctorProfileModel.findOne({ user: req.params.id }).populate('user', '-password');
+    const doctor = await doctorProfileModel
+      .findOne({ user: req.params.id, isApproved: true })
+      .select('-documents')
+      .populate('user', 'name');
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
@@ -50,6 +73,7 @@ export const updateDoctorProfile = async (req, res) => {
       'bio',
       'city',
       'clinicAddress',
+      'isOnline',
     ];
 
     const updates = {};
@@ -119,7 +143,7 @@ export const getAvailableSlots = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
 
-    const doctor = await doctorProfileModel.findOne({ user: req.params.id });
+    const doctor = await doctorProfileModel.findOne({ user: req.params.id, isApproved: true });
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
@@ -146,6 +170,34 @@ export const getDoctorProfile = async (req, res) => {
     }
 
     res.status(200).json({ success: true, profile });
+  } catch (error) {
+    console.log(error);
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const getMyPatients = async (req, res) => {
+  try {
+    const summary = await appointmentModel.aggregate([
+      { $match: { doctor: new mongoose.Types.ObjectId(req.session.userId), status: { $ne: 'cancelled' } } },
+      { $group: { _id: '$patient', totalAppointments: { $sum: 1 }, lastAppointment: { $max: '$date' } } },
+      { $sort: { lastAppointment: -1 } },
+    ]);
+
+    const users = await userModel
+      .find({ _id: { $in: summary.map(s => s._id) } })
+      .select('name email phone');
+    const userById = new Map(users.map(u => [String(u._id), u]));
+
+    const patients = summary
+      .filter(s => userById.has(String(s._id)))
+      .map(s => ({
+        patient: userById.get(String(s._id)),
+        totalAppointments: s.totalAppointments,
+        lastAppointment: s.lastAppointment,
+      }));
+
+    res.status(200).json({ success: true, patients });
   } catch (error) {
     console.log(error);
     res.status(500).json({ success: false, message: error.message });

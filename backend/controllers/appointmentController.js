@@ -13,6 +13,29 @@ import {
   appointmentCompletedPatient,
 } from '../utils/emailTemplates.js';
 
+const withDoctorInfo = async (appointments) => {
+  const doctorIds = appointments.map(a => a.doctor?._id).filter(Boolean);
+  const profiles = await doctorProfileModel
+    .find({ user: { $in: doctorIds } })
+    .select('user specialization city consultationFee clinicAddress');
+  const profileByUser = new Map(profiles.map(p => [String(p.user), p]));
+
+  return appointments.map(a => {
+    const p = a.doctor ? profileByUser.get(String(a.doctor._id)) : null;
+    return {
+      ...a.toObject(),
+      doctorInfo: p
+        ? {
+            specialization: p.specialization,
+            city: p.city,
+            consultationFee: p.consultationFee,
+            clinicAddress: p.clinicAddress,
+          }
+        : null,
+    };
+  });
+};
+
 export const bookAppointment = async (req, res) => {
   try {
     const { doctorId, date, startTime, reason } = req.body;
@@ -82,10 +105,10 @@ export const getPatientAppointments = async (req, res) => {
     }
 
     const appointments = await appointmentModel.find(filter)
-      .populate('patient', '-password')
-      .populate('doctor', '-password');
+      .populate('patient', 'name email phone')
+      .populate('doctor', 'name email phone');
 
-    res.status(200).json({ success: true, appointments });
+    res.status(200).json({ success: true, appointments: await withDoctorInfo(appointments) });
 
   } catch (error) {
     console.log(error);
@@ -102,8 +125,8 @@ export const getDoctorAppointments = async (req, res) => {
     }
 
     const appointments = await appointmentModel.find(filter)
-      .populate('patient', '-password')
-      .populate('doctor', '-password');
+      .populate('patient', 'name email phone')
+      .populate('doctor', 'name');
 
     res.status(200).json({ success: true, appointments });
 

@@ -24,6 +24,9 @@ export const getShiftForSlot = (doctor, date, startTime) => {
 export const availableSlotsCheck = async (doctor, date) => {
   const selectedDate = new Date(date);
 
+  // an offline doctor is not taking bookings
+  if (doctor.isOnline === false) return [];
+
   const shifts = getDayShifts(doctor, date);
   if (shifts.length === 0) return [];
 

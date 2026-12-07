@@ -176,6 +176,8 @@ export const executeDoctorTool = async (toolName, args, userId) => {
     const appointment = await appointmentModel.findById(args.appointmentId);
     if (!appointment) return 'Appointment not found.';
 
+    if (String(appointment.doctor) !== String(userId)) return 'Appointment not found.';
+
     if (appointment.status === 'cancelled' || appointment.status === 'completed') {
       return 'This appointment cannot be updated.';
     }
