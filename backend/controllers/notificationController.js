@@ -17,8 +17,8 @@ export const getNotifications = async (req, res) => {
 
 export const markAsRead = async (req, res) => {
   try {
-    const notification = await notificationModel.findByIdAndUpdate(
-      req.params.id,
+    const notification = await notificationModel.findOneAndUpdate(
+      { _id: req.params.id, user: req.session.userId },
       { $set: { isRead: true } },
       { returnDocument: 'after' }
     );

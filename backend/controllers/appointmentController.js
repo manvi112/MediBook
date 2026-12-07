@@ -1,6 +1,6 @@
 import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
-import { availableSlotsCheck } from '../utils/availableSlotsCheck.js';
+import { availableSlotsCheck, getShiftForSlot } from '../utils/availableSlotsCheck.js';
 
 import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
@@ -33,9 +33,7 @@ export const bookAppointment = async (req, res) => {
     }
 
     // calculating endTime automatically
-    const selectedDate = new Date(date);
-    const dayName = selectedDate.toLocaleDateString('en-US', { weekday: 'long' });
-    const daySchedule = doctor.weeklyAvailability.find(d => d.day === dayName);
+    const daySchedule = getShiftForSlot(doctor, date, startTime);
 
     const [startHour, startMin] = startTime.split(':').map(Number);
     const endTotal = startHour * 60 + startMin + daySchedule.slotDurationMinutes;
@@ -127,6 +125,12 @@ export const updateAppointmentStatus = async (req, res) => {
     const appointment = await appointmentModel.findById(req.params.id);
     if (!appointment) {
       return res.status(404).json({ success: false, message: 'Appointment not found' });
+    }
+
+    // ownership: a user may only update an appointment that belongs to them
+    const ownerId = role === 'patient' ? appointment.patient : appointment.doctor;
+    if (String(ownerId) !== String(req.session.userId)) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update this appointment' });
     }
 
     if (appointment.status === 'cancelled' || appointment.status === 'completed') {

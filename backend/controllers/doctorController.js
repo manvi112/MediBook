@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import doctorProfileModel from '../models/doctorProfile.js';
 import appointmentModel from '../models/appointment.js';
 import { availableSlotsCheck } from '../utils/availableSlotsCheck.js';
@@ -16,7 +17,11 @@ export const getAllDoctors = async (req, res) => {
 
 export const getDoctorById = async (req, res) => {
   try {
-    const doctor = await doctorProfileModel.findById(req.params.id).populate('user', '-password');
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    const doctor = await doctorProfileModel.findOne({ user: req.params.id }).populate('user', '-password');
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
@@ -110,7 +115,11 @@ export const getAvailableSlots = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Date is required' });
     }
 
-    const doctor = await doctorProfileModel.findById(req.params.id);
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(404).json({ success: false, message: 'Doctor not found' });
+    }
+
+    const doctor = await doctorProfileModel.findOne({ user: req.params.id });
     if (!doctor) {
       return res.status(404).json({ success: false, message: 'Doctor not found' });
     }
