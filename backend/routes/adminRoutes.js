@@ -1,15 +1,24 @@
 import express from 'express';
 import protect from '../middleware/auth.js';
 import authorize from '../middleware/role.js';
-import { getPendingDoctors, approveDoctor, rejectDoctor, getAllUsers, deleteUser, getAllAppointments } from '../controllers/adminController.js';
+import validate from '../middleware/validate.js';
+import { idParams, pageQuerySchema } from '../validators/common.js';
+import {
+  getPendingDoctors,
+  approveDoctor,
+  rejectDoctor,
+  getAllUsers,
+  deleteUser,
+  getAllAppointments,
+} from '../controllers/adminController.js';
 
 const adminRouter = express.Router();
 
-adminRouter.get('/doctors/pending', protect, authorize('admin'), getPendingDoctors);
-adminRouter.put('/doctors/:id/approve', protect, authorize('admin'), approveDoctor);
-adminRouter.put('/doctors/:id/reject', protect, authorize('admin'), rejectDoctor);
-adminRouter.get('/users', protect, authorize('admin'), getAllUsers);
-adminRouter.delete('/users/:id', protect, authorize('admin'), deleteUser);
-adminRouter.get('/appointments', protect, authorize('admin'), getAllAppointments);
+adminRouter.get('/doctors/pending', protect, authorize('admin'), validate(pageQuerySchema, 'query'), getPendingDoctors);
+adminRouter.put('/doctors/:id/approve', protect, authorize('admin'), validate(idParams, 'params'), approveDoctor);
+adminRouter.put('/doctors/:id/reject', protect, authorize('admin'), validate(idParams, 'params'), rejectDoctor);
+adminRouter.get('/users', protect, authorize('admin'), validate(pageQuerySchema, 'query'), getAllUsers);
+adminRouter.delete('/users/:id', protect, authorize('admin'), validate(idParams, 'params'), deleteUser);
+adminRouter.get('/appointments', protect, authorize('admin'), validate(pageQuerySchema, 'query'), getAllAppointments);
 
 export default adminRouter;

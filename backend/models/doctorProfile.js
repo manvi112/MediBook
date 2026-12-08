@@ -18,7 +18,14 @@ const availabilitySchema = new mongoose.Schema(
     },
     startTime: { type: String, required: true },
     endTime: { type: String, required: true },
-    slotDurationMinutes: { type: Number, default: 30 },
+    // a zero or negative duration would make the slot generator loop forever,
+    // so the rule lives on the model too, not only in the request validator
+    slotDurationMinutes: {
+      type: Number,
+      default: 30,
+      min: [5, 'Slot duration must be at least 5 minutes'],
+      max: [240, 'Slot duration cannot be longer than 4 hours'],
+    },
   },
   { _id: false }
 );

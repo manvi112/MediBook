@@ -21,7 +21,9 @@ import chatRouter from './routes/chatRoutes.js';
 const app = express();
 const PORT = process.env.PORT || 4000;
 
-connectDB();
+// awaited, so the database (and the session store that shares its connection)
+// is ready before the server accepts a single request
+await connectDB();
 
 app.use(helmet());
 app.use(cors({

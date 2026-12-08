@@ -1,11 +1,13 @@
 import MongoStore from 'connect-mongo'
+import mongoose from 'mongoose'
 
 function getSessionConfig() {
   return {
     secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
-    store: MongoStore.create({ mongoUrl: `${process.env.MONGODB_URI}/medibook` }),
+    // reuse the connection Mongoose already opened instead of dialling MongoDB a second time
+    store: MongoStore.create({ client: mongoose.connection.getClient() }),
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
