@@ -11,6 +11,8 @@ import {
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
+const MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+
 // retrieving top 3 relevant chunks from knowledge base
 const retrieveContext = async (query) => {
   const queryEmbedding = await getEmbedding(query);
@@ -74,7 +76,7 @@ Always use the available tools when the user asks about doctors, appointments, o
 
   // first Groq call
   let response = await groq.chat.completions.create({
-    model: 'llama-3.3-70b-versatile',
+    model: MODEL,
     messages: groqMessages,
     tools,
     tool_choice: 'auto',
@@ -105,7 +107,7 @@ Always use the available tools when the user asks about doctors, appointments, o
     }
 
     response = await groq.chat.completions.create({
-      model: 'llama-3.3-70b-versatile',
+      model: MODEL,
       messages: groqMessages,
       tools,
       tool_choice: 'auto',
