@@ -6,9 +6,17 @@ const protect = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Not authenticated' });
     }
 
-    const user = await userModel.findById(req.session.userId).select('-password');
+    // lean() returns a plain object instead of a full Mongoose document; this runs
+    // on every authenticated request and nothing here needs document methods
+    const user = await userModel.findById(req.session.userId).select('-password').lean();
     if (!user) {
       return res.status(401).json({ success: false, message: 'User not found' });
+    }
+
+    // deactivating an account takes effect at once, even for someone already
+    // holding a valid session cookie
+    if (user.isActive === false) {
+      return res.status(401).json({ success: false, message: 'This account has been deactivated' });
     }
 
     req.user = user;

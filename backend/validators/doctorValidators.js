@@ -44,12 +44,37 @@ const shiftSchema = z
     path: ['endTime'],
   });
 
-export const updateAvailabilitySchema = z.object({
-  weeklyAvailability: z
-    .array(shiftSchema)
-    .max(21, 'Too many shifts')
-    .describe('one entry per working block; several per day are allowed'),
-});
+// Two shifts on the same day must not overlap. Overlapping blocks would generate
+// slots that collide in real time, so two patients could book appointments that
+// run into each other. Blocks that merely touch (11:00 after 09:00-11:00) are fine.
+const hasOverlap = (shifts) => {
+  const byDay = new Map();
+  for (const shift of shifts) {
+    if (!byDay.has(shift.day)) byDay.set(shift.day, []);
+    byDay.get(shift.day).push(shift);
+  }
+
+  for (const dayShifts of byDay.values()) {
+    const sorted = [...dayShifts].sort((a, b) => a.startTime.localeCompare(b.startTime));
+    for (let i = 1; i < sorted.length; i += 1) {
+      if (sorted[i].startTime < sorted[i - 1].endTime) return true;
+    }
+  }
+
+  return false;
+};
+
+export const updateAvailabilitySchema = z
+  .object({
+    weeklyAvailability: z
+      .array(shiftSchema)
+      .max(21, 'Too many shifts')
+      .describe('one entry per working block; several per day are allowed'),
+  })
+  .refine(data => !hasOverlap(data.weeklyAvailability), {
+    message: 'Two shifts on the same day cannot overlap',
+    path: ['weeklyAvailability'],
+  });
 
 export const doctorListQuerySchema = z.object({
   specialization: z.string().trim().min(1).max(80).optional(),

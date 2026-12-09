@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt'
 import userModel from '../models/user.js';
 import doctorProfileModel from '../models/doctorProfile.js';
 import patientProfileModel from '../models/patientProfile.js';
+import { regenerateSession } from '../utils/session.js';
 
 // Request bodies are already checked by the Zod validators on the routes,
 // so these handlers only deal with things the database must answer.
@@ -34,6 +35,8 @@ const signupPatient = async (req, res) => {
     throw error;
   }
 
+  // new session id before storing anything in it
+  await regenerateSession(req);
   req.session.userId = patient._id;
   req.session.role = patient.role;
 
@@ -105,6 +108,12 @@ const login = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Invalid credentials' });
   }
 
+  // checked after the password, so only someone who knows the password learns
+  // anything about the state of the account
+  if (user.isActive === false) {
+    return res.status(403).json({ success: false, message: 'This account has been deactivated' });
+  }
+
   if (user.role === 'doctor') {
     const profile = await doctorProfileModel.findOne({ user: user._id });
     if (!profile || !profile.isApproved) {
@@ -112,6 +121,8 @@ const login = async (req, res) => {
     }
   }
 
+  // new session id before storing anything in it, see utils/session.js
+  await regenerateSession(req);
   req.session.userId = user._id;
   req.session.role = user.role;
 

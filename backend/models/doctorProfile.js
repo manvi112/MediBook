@@ -59,6 +59,13 @@ const doctorProfileSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// getAllDoctors always filters on isApproved and sorts by createdAt, so this index
+// serves both. specialization and city are deliberately left out: they are matched
+// with case-insensitive regexes, which MongoDB cannot answer from an index at all,
+// so this narrows the scan to approved doctors and the regexes run over that
+// smaller set. Exact or lowercased matching would be needed to index them.
+doctorProfileSchema.index({ isApproved: 1, createdAt: -1 });
+
 const doctorProfileModel = mongoose.model('DoctorProfile', doctorProfileSchema);
 
 export default doctorProfileModel

@@ -17,6 +17,9 @@ const userSchema = new mongoose.Schema({
   },
   phone: { type: String, trim: true },
 
+  // Soft delete
+  isActive: { type: Boolean, default: true },
+
   // Forgot-password flow
   resetPasswordToken: { type: String },
   resetPasswordExpires: { type: Date },

@@ -9,6 +9,7 @@ import {
   rejectDoctor,
   getAllUsers,
   deleteUser,
+  reactivateUser,
   getAllAppointments,
 } from '../controllers/adminController.js';
 
@@ -19,6 +20,7 @@ adminRouter.put('/doctors/:id/approve', protect, authorize('admin'), validate(id
 adminRouter.put('/doctors/:id/reject', protect, authorize('admin'), validate(idParams, 'params'), rejectDoctor);
 adminRouter.get('/users', protect, authorize('admin'), validate(pageQuerySchema, 'query'), getAllUsers);
 adminRouter.delete('/users/:id', protect, authorize('admin'), validate(idParams, 'params'), deleteUser);
+adminRouter.put('/users/:id/reactivate', protect, authorize('admin'), validate(idParams, 'params'), reactivateUser);
 adminRouter.get('/appointments', protect, authorize('admin'), validate(pageQuerySchema, 'query'), getAllAppointments);
 
 export default adminRouter;

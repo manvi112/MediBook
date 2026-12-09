@@ -8,6 +8,7 @@ import connectDB from './config/mongodb.js';
 import getSessionConfig from './config/session.js';
 import './config/cloudinary.js';
 import authRouter from './routes/authRoutes.js';
+import { apiLimiter } from './middleware/rateLimit.js';
 import errorHandler from './middleware/errorHandler.js'
 import notFound from './middleware/notFound.js'
 import doctorRouter from './routes/doctorRoutes.js';
@@ -20,6 +21,10 @@ import chatRouter from './routes/chatRoutes.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+
+if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 // awaited, so the database (and the session store that shares its connection)
 // is ready before the server accepts a single request
@@ -37,6 +42,7 @@ if (process.env.NODE_ENV !== 'production') {
 }
 
 app.use(session(getSessionConfig()));
+app.use('/api', apiLimiter);
 
 app.use('/api/auth', authRouter);
 app.use('/api/doctors', doctorRouter);

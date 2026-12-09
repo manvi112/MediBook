@@ -1,6 +1,6 @@
 import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
-import { availableSlotsCheck, getShiftForSlot } from '../utils/availableSlotsCheck.js';
+import { availableSlotsCheck, bookingWindowError, getShiftForSlot } from '../utils/availableSlotsCheck.js';
 
 import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
@@ -14,27 +14,25 @@ import {
   appointmentCompletedPatient,
 } from '../utils/emailTemplates.js';
 
-// attaches the doctor's profile details (specialization, city, fee...) to each appointment,
-// because an appointment only points to the doctor's User, not to the DoctorProfile
+// Attaches the doctor's CURRENT clinic location to each appointment, because an
+// appointment only points at the doctor's User, not at the DoctorProfile.
+//
+// Specialization and the fee are deliberately not fetched here: they live on the
+// appointment itself as doctorSnapshot, taken when it was booked. The address is
+// the opposite case, where the patient wants today's value, because that is where
+// they actually have to go.
 const withDoctorInfo = async (appointments) => {
   const doctorIds = appointments.map(a => a.doctor?._id).filter(Boolean);
   const profiles = await doctorProfileModel
     .find({ user: { $in: doctorIds } })
-    .select('user specialization city consultationFee clinicAddress');
+    .select('user city clinicAddress');
   const profileByUser = new Map(profiles.map(p => [String(p.user), p]));
 
   return appointments.map(a => {
     const p = a.doctor ? profileByUser.get(String(a.doctor._id)) : null;
     return {
       ...a.toObject(),
-      doctorInfo: p
-        ? {
-            specialization: p.specialization,
-            city: p.city,
-            consultationFee: p.consultationFee,
-            clinicAddress: p.clinicAddress,
-          }
-        : null,
+      doctorInfo: p ? { city: p.city, clinicAddress: p.clinicAddress } : null,
     };
   });
 };
@@ -42,9 +40,29 @@ const withDoctorInfo = async (appointments) => {
 export const bookAppointment = async (req, res) => {
   const { doctorId, date, startTime, reason } = req.body;
 
+  const windowError = bookingWindowError(date);
+  if (windowError) {
+    return res.status(400).json({ success: false, message: windowError });
+  }
+
   const doctor = await doctorProfileModel.findOne({ user: doctorId });
   if (!doctor || !doctor.isApproved) {
     return res.status(404).json({ success: false, message: 'Doctor not found or not approved' });
+  }
+
+  // one active appointment per patient per doctor per day, so a single patient
+  // cannot hold several of the same doctor's slots on the same date
+  const alreadyBooked = await appointmentModel.findOne({
+    patient: req.session.userId,
+    doctor: doctorId,
+    date: new Date(date),
+    status: { $in: ['pending', 'confirmed'] },
+  });
+  if (alreadyBooked) {
+    return res.status(409).json({
+      success: false,
+      message: 'You already have an appointment with this doctor on that date',
+    });
   }
 
   const availableSlots = await availableSlotsCheck(doctor, date);
@@ -74,6 +92,11 @@ export const bookAppointment = async (req, res) => {
       startTime,
       endTime,
       reason,
+      // frozen at booking time, see the model for why
+      doctorSnapshot: {
+        specialization: doctor.specialization,
+        consultationFee: doctor.consultationFee,
+      },
     });
   } catch (error) {
     // the partial unique index on {doctor, date, startTime} rejected a second booking
