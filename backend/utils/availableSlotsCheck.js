@@ -23,16 +23,44 @@ export const getShiftForSlot = (doctor, date, startTime) => {
 
 export const MAX_BOOKING_DAYS_AHEAD = 30;
 
+
+export const CLINIC_TIME_ZONE = 'Asia/Kolkata';
+
+export const MIN_LEAD_MINUTES = 15;
+
+const clinicNow = () => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: CLINIC_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23', // h23 not hour12:false, which can report midnight as "24"
+  }).formatToParts(new Date());
+
+  const part = (type) => parts.find(p => p.type === type).value;
+
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    minutes: (Number(part('hour')) % 24) * 60 + Number(part('minute')),
+  };
+};
+
+const toIsoDate = (value) =>
+  value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+
 export const bookingWindowError = (date) => {
-  const selected = new Date(date);
-  if (Number.isNaN(selected.getTime())) return 'Invalid date';
+  if (Number.isNaN(new Date(date).getTime())) return 'Invalid date';
 
-  const now = new Date();
-  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const iso = toIsoDate(date);
+  const { date: today } = clinicNow();
 
-  if (selected.getTime() < todayUtc) return 'Cannot book an appointment in the past';
+  if (iso < today) return 'Cannot book an appointment in the past';
 
-  const daysAhead = Math.round((selected.getTime() - todayUtc) / (24 * 60 * 60 * 1000));
+  const daysAhead = Math.round(
+    (Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000
+  );
   if (daysAhead > MAX_BOOKING_DAYS_AHEAD) {
     return `Appointments can only be booked up to ${MAX_BOOKING_DAYS_AHEAD} days in advance`;
   }
@@ -52,6 +80,25 @@ export const availableSlotsCheck = async (doctor, date) => {
   const shifts = getDayShifts(doctor, date);
   if (shifts.length === 0) return [];
 
+  const iso = toIsoDate(date);
+
+  /*
+    The exception half of the schedule: periods the doctor is away.
+  */
+  const offPeriods = (doctor.timeOff ?? []).filter(
+    period => iso >= toIsoDate(period.startDate) && iso <= toIsoDate(period.endDate),
+  );
+
+  if (offPeriods.some(period => period.allDay !== false)) return [];
+
+  const offRanges = offPeriods.map(period => [
+    toMinutes(period.startTime),
+    toMinutes(period.endTime),
+  ]);
+
+  const { date: today, minutes: nowMinutes } = clinicNow();
+  const earliestStart = iso === today ? nowMinutes + MIN_LEAD_MINUTES : -1;
+
   const allSlots = new Set();
   for (const shift of shifts) {
     const startTotal = toMinutes(shift.startTime);
@@ -61,6 +108,14 @@ export const availableSlotsCheck = async (doctor, date) => {
     if (!Number.isFinite(duration) || duration <= 0) continue;
 
     for (let time = startTotal; time < endTotal; time += duration) {
+      if (time < earliestStart) continue;
+
+      // a slot is lost if it OVERLAPS the time off, not only if it starts
+      // inside it: a 12:45 half hour slot runs into a 13:00 break, and the
+      // doctor is not there for the second half of it
+      const slotEnd = time + duration;
+      if (offRanges.some(([from, to]) => time < to && slotEnd > from)) continue;
+
       const hours = Math.floor(time / 60).toString().padStart(2, '0');
       const mins = (time % 60).toString().padStart(2, '0');
       allSlots.add(`${hours}:${mins}`);
