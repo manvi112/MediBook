@@ -30,6 +30,18 @@ const availabilitySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const timeOffSchema = new mongoose.Schema(
+  {
+    startDate: { type: Date, required: true },
+    endDate: { type: Date, required: true },
+    allDay: { type: Boolean, default: true },
+    startTime: { type: String },
+    endTime: { type: String },
+    reason: { type: String, trim: true, maxLength: 120 },
+  },
+  { _id: false }
+);
+
 const doctorProfileSchema = new mongoose.Schema(
   {
     user: {
@@ -50,6 +62,7 @@ const doctorProfileSchema = new mongoose.Schema(
     isOnline: { type: Boolean, default: true }, // offline = not taking new bookings
 
     weeklyAvailability: [availabilitySchema],
+    timeOff: [timeOffSchema],
     nmcRegistrationNumber: { type: String },
     documents: {
       degreeCertificate: { type: String },

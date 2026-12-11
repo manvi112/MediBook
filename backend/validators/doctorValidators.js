@@ -76,6 +76,45 @@ export const updateAvailabilitySchema = z
     path: ['weeklyAvailability'],
   });
 
+const timeOffEntrySchema = z
+  .object({
+    startDate: dateString,
+    endDate: dateString,
+    allDay: z.boolean().default(true),
+    startTime: timeString.optional(),
+    endTime: timeString.optional(),
+    reason: z.string().trim().max(120).optional(),
+  })
+  .refine(entry => entry.startDate <= entry.endDate, {
+    message: 'The end date cannot be before the start date',
+    path: ['endDate'],
+  })
+  .refine(entry => entry.allDay || (entry.startTime && entry.endTime), {
+    message: 'Give a start and end time, or mark it as a whole day',
+    path: ['startTime'],
+  })
+  .refine(entry => entry.allDay || entry.startTime < entry.endTime, {
+    message: 'The end time must be after the start time',
+    path: ['endTime'],
+  });
+
+export const updateTimeOffSchema = z.object({
+  timeOff: z.array(timeOffEntrySchema).max(60, 'Too many time off periods'),
+});
+
+export const timeOffConflictsQuerySchema = z
+  .object({
+    startDate: dateString,
+    endDate: dateString,
+    allDay: z.enum(['true', 'false']).default('true'),
+    startTime: timeString.optional(),
+    endTime: timeString.optional(),
+  })
+  .refine(q => q.startDate <= q.endDate, {
+    message: 'The end date cannot be before the start date',
+    path: ['endDate'],
+  });
+
 export const doctorListQuerySchema = z.object({
   specialization: z.string().trim().min(1).max(80).optional(),
   city: z.string().trim().min(1).max(80).optional(),

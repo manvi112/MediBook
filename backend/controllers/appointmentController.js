@@ -1,5 +1,6 @@
 import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
+import { isProfileComplete } from '../utils/doctorVisibility.js';
 import { availableSlotsCheck, bookingWindowError, getShiftForSlot } from '../utils/availableSlotsCheck.js';
 
 import notificationModel from '../models/notification.js';
@@ -46,8 +47,8 @@ export const bookAppointment = async (req, res) => {
   }
 
   const doctor = await doctorProfileModel.findOne({ user: doctorId });
-  if (!doctor || !doctor.isApproved) {
-    return res.status(404).json({ success: false, message: 'Doctor not found or not approved' });
+  if (!doctor || !doctor.isApproved || !isProfileComplete(doctor)) {
+    return res.status(404).json({ success: false, message: 'Doctor not found or not available' });
   }
 
   // one active appointment per patient per doctor per day, so a single patient

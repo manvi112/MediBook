@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import doctorProfileModel from '../models/doctorProfile.js';
 import appointmentModel from '../models/appointment.js';
 import { availableSlotsCheck } from '../utils/availableSlotsCheck.js';
+import { completeProfileFilter } from '../utils/doctorVisibility.js';
 import userModel from '../models/user.js';
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 
@@ -11,7 +12,7 @@ export const getAllDoctors = async (req, res) => {
   const { specialization, city, name } = req.query;
   const { page, limit, skip } = getPagination(req.query);
 
-  const filter = { isApproved: true };
+  const filter = { isApproved: true, ...completeProfileFilter };
 
   if (specialization) filter.specialization = new RegExp(escapeRegex(String(specialization)), 'i');
   if (city) filter.city = new RegExp(escapeRegex(String(city)), 'i');
@@ -44,7 +45,7 @@ export const getAllDoctors = async (req, res) => {
 
 export const getDoctorById = async (req, res) => {
   const doctor = await doctorProfileModel
-    .findOne({ user: req.params.id, isApproved: true })
+    .findOne({ user: req.params.id, isApproved: true, ...completeProfileFilter })
     .select('-documents')
     .populate('user', 'name');
 
@@ -102,7 +103,11 @@ export const updateAvailability = async (req, res) => {
 };
 
 export const getAvailableSlots = async (req, res) => {
-  const doctor = await doctorProfileModel.findOne({ user: req.params.id, isApproved: true });
+  const doctor = await doctorProfileModel.findOne({
+    user: req.params.id,
+    isApproved: true,
+    ...completeProfileFilter,
+  });
   if (!doctor) {
     return res.status(404).json({ success: false, message: 'Doctor not found' });
   }
@@ -110,6 +115,48 @@ export const getAvailableSlots = async (req, res) => {
   const availableSlots = await availableSlotsCheck(doctor, req.query.date);
 
   res.status(200).json({ success: true, availableSlots });
+};
+
+export const updateTimeOff = async (req, res) => {
+  const profile = await doctorProfileModel.findOneAndUpdate(
+    { user: req.session.userId },
+    { $set: { timeOff: req.body.timeOff } },
+    { returnDocument: 'after', runValidators: true }
+  );
+
+  if (!profile) {
+    return res.status(404).json({ success: false, message: 'Profile not found' });
+  }
+
+  res.status(200).json({ success: true, timeOff: profile.timeOff });
+};
+
+export const getTimeOffConflicts = async (req, res) => {
+  const { startDate, endDate, allDay, startTime, endTime } = req.query;
+
+  const appointments = await appointmentModel
+    .find({
+      doctor: req.session.userId,
+      date: { $gte: new Date(startDate), $lte: new Date(endDate) },
+      // settled appointments cannot clash with anything
+      status: { $in: ['pending', 'confirmed'] },
+    })
+    .populate('patient', 'name email phone')
+    .sort({ date: 1, startTime: 1 });
+
+  const conflicts =
+    allDay === 'false'
+      ? appointments.filter(a => a.startTime < endTime && a.endTime > startTime)
+      : appointments;
+
+  res.status(200).json({
+    success: true,
+    appointments: conflicts,
+    counts: {
+      confirmed: conflicts.filter(a => a.status === 'confirmed').length,
+      pending: conflicts.filter(a => a.status === 'pending').length,
+    },
+  });
 };
 
 export const getDoctorProfile = async (req, res) => {
