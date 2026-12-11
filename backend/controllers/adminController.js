@@ -1,6 +1,6 @@
 import doctorProfileModel from '../models/doctorProfile.js';
 import userModel from '../models/user.js';
-import appointmentModel from '../models/appointment.js';
+
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 
 export const getPendingDoctors = async (req, res) => {
@@ -64,10 +64,11 @@ export const rejectDoctor = async (req, res) => {
 
 export const getAllUsers = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
+  const filter = { role: req.query.role ? req.query.role : { $ne: 'admin' } };
 
   const [users, total] = await Promise.all([
-    userModel.find().select('-password').sort({ createdAt: -1 }).skip(skip).limit(limit),
-    userModel.countDocuments(),
+    userModel.find(filter).select('-password').sort({ createdAt: -1 }).skip(skip).limit(limit),
+    userModel.countDocuments(filter),
   ]);
 
   res.status(200).json({
@@ -128,25 +129,5 @@ export const reactivateUser = async (req, res) => {
     message: user.role === 'doctor'
       ? 'Doctor reactivated. Approve the account again to make it bookable.'
       : 'User reactivated successfully',
-  });
-};
-
-export const getAllAppointments = async (req, res) => {
-  const { page, limit, skip } = getPagination(req.query);
-
-  const [appointments, total] = await Promise.all([
-    appointmentModel.find()
-      .populate('patient', 'name email phone')
-      .populate('doctor', 'name email phone')
-      .sort({ date: -1 })
-      .skip(skip)
-      .limit(limit),
-    appointmentModel.countDocuments(),
-  ]);
-
-  res.status(200).json({
-    success: true,
-    appointments,
-    pagination: buildPaginationMeta({ page, limit, total }),
   });
 };

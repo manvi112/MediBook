@@ -24,5 +24,10 @@ export const pageQuery = {
   limit: z.string().regex(/^\d+$/, 'limit must be a number').optional(),
 };
 
+export const adminUserListQuerySchema = z.object({
+  role: z.enum(['patient', 'doctor']).optional(),
+  ...pageQuery,
+});
+
 // for list endpoints whose only query params are page/limit
 export const pageQuerySchema = z.object({ ...pageQuery });
