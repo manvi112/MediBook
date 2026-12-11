@@ -17,6 +17,13 @@ export const signupDoctorSchema = z.object({
   nmcRegistrationNumber: z.string().trim().min(3).max(40).optional(),
 });
 
+export const forgotPasswordSchema = z.object({ email });
+
+export const resetPasswordSchema = z.object({
+  token: z.string().trim().length(64, 'Invalid or expired reset link'),
+  password,
+});
+
 export const loginSchema = z.object({
   email,
   password: z.string().min(1, 'Password is required'),

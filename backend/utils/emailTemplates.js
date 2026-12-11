@@ -49,3 +49,15 @@ export const appointmentCompletedPatient = (doctorName) => ({
     <p>Thank you for using MediBook. We hope you had a great experience.</p>
   `
 });
+
+export const passwordReset = (name, resetUrl) => ({
+  subject: 'Reset your MediBook password',
+  html: `
+    <h2>Reset your password</h2>
+    <p>Hello ${name},</p>
+    <p>We received a request to reset your MediBook password. Click the link below to choose a new one:</p>
+    <p><a href="${resetUrl}">Reset my password</a></p>
+    <p>This link expires in 1 hour and can only be used once.</p>
+    <p>If you did not ask for this, you can ignore this email - your password has not changed.</p>
+  `
+});

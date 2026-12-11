@@ -1,8 +1,12 @@
 import bcrypt from 'bcrypt'
+import crypto from 'crypto';
 import userModel from '../models/user.js';
 import doctorProfileModel from '../models/doctorProfile.js';
 import patientProfileModel from '../models/patientProfile.js';
 import { regenerateSession } from '../utils/session.js';
+import sendEmail from '../utils/sendEmail.js';
+import { passwordReset } from '../utils/emailTemplates.js';
+import { defaultWeeklyAvailability } from '../config/defaults.js';
 
 // Request bodies are already checked by the Zod validators on the routes,
 // so these handlers only deal with things the database must answer.
@@ -76,6 +80,7 @@ const signupDoctor = async (req, res) => {
       specialization,
       city,
       isApproved: false,
+      weeklyAvailability: defaultWeeklyAvailability(),
       nmcRegistrationNumber,
       documents: {
         degreeCertificate,
@@ -144,4 +149,57 @@ const getMe = async (req, res) => {
   res.status(200).json({ success: true, user: req.user });
 };
 
-export { signupDoctor, signupPatient, login, logout, getMe }
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const forgotPassword = async (req, res) => {
+  const { email } = req.body;
+
+  const user = await userModel.findOne({ email, isActive: { $ne: false } });
+
+  if (user) {
+    const token = crypto.randomBytes(32).toString('hex');
+
+    user.resetPasswordToken = hashToken(token);
+    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    await user.save();
+
+    const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
+    const { subject, html } = passwordReset(user.name, resetUrl);
+
+    // not awaited: sending mail is slow, and whether it succeeds must not change
+    // the response, which is deliberately identical in every case
+    sendEmail({ to: user.email, subject, html });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: 'If that email is registered, a reset link is on its way.',
+  });
+};
+
+const resetPassword = async (req, res) => {
+  const { token, password } = req.body;
+
+  const user = await userModel.findOne({
+    resetPasswordToken: hashToken(token),
+    resetPasswordExpires: { $gt: new Date() },
+  });
+
+  if (!user) {
+    return res.status(400).json({
+      success: false,
+      message: 'This reset link is invalid or has expired. Please request a new one.',
+    });
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  user.password = await bcrypt.hash(password, salt);
+
+  user.resetPasswordToken = undefined;
+  user.resetPasswordExpires = undefined;
+  await user.save();
+
+  res.status(200).json({ success: true, message: 'Password updated. You can now log in.' });
+};
+
+export { signupDoctor, signupPatient, login, logout, getMe, forgotPassword, resetPassword }

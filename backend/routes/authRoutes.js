@@ -1,11 +1,11 @@
 import express from 'express'
-import { getMe, login, logout, signupDoctor, signupPatient } from '../controllers/authController.js';
+import { forgotPassword, getMe, login, logout, resetPassword, signupDoctor, signupPatient } from '../controllers/authController.js';
 import protect from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 import validate from '../middleware/validate.js';
 import cleanupUploads from '../middleware/cleanupUploads.js';
-import { loginLimiter, signupLimiter } from '../middleware/rateLimit.js';
-import { loginSchema, signupDoctorSchema, signupPatientSchema } from '../validators/authValidators.js';
+import { loginLimiter, passwordResetLimiter, signupLimiter } from '../middleware/rateLimit.js';
+import { forgotPasswordSchema, loginSchema, resetPasswordSchema, signupDoctorSchema, signupPatientSchema } from '../validators/authValidators.js';
 
 const authRouter = express.Router();
 
@@ -26,6 +26,10 @@ authRouter.post('/signup/doctor',
 );
 authRouter.post('/login', loginLimiter, validate(loginSchema), login);
 authRouter.post('/logout', logout);
+
+// both are public: someone who cannot log in cannot be asked to log in first
+authRouter.post('/forgot-password', passwordResetLimiter, validate(forgotPasswordSchema), forgotPassword);
+authRouter.post('/reset-password', passwordResetLimiter, validate(resetPasswordSchema), resetPassword);
 authRouter.get('/me', protect, getMe);
 
 export default authRouter;

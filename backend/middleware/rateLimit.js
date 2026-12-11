@@ -40,6 +40,13 @@ export const chatLimiter = rateLimit({
   message: body('You have sent too many messages. Please try again later.'),
 });
 
+export const passwordResetLimiter = rateLimit({
+  ...base,
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  message: body('Too many password reset requests. Please try again later.'),
+});
+
 // a generous backstop for everything else, so no single client can hammer the API
 export const apiLimiter = rateLimit({
   ...base,
