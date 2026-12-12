@@ -1,16 +1,67 @@
+import { Navigate, Route, Routes } from 'react-router-dom';
+import ProtectedRoute from './components/common/ProtectedRoute';
+import LandingPage from './pages/landing/LandingPage';
+import LoginPage from './pages/auth/LoginPage';
+import PatientSignupPage from './pages/auth/PatientSignupPage';
+import DoctorSignupPage from './pages/auth/DoctorSignupPage';
+import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import PatientApp from './pages/patient/PatientApp';
+import MyAppointments from './pages/patient/MyAppointments';
+import FindDoctors from './pages/patient/FindDoctors';
+import BookAppointment from './pages/patient/BookAppointment';
+import Profile from './pages/patient/Profile';
+import DoctorApp from './pages/doctor/DoctorApp';
+import DoctorAppointments from './pages/doctor/DoctorAppointments';
+import DoctorPatients from './pages/doctor/DoctorPatients';
+import Availability from './pages/doctor/Availability';
+import DoctorProfile from './pages/doctor/DoctorProfile';
+import Assistant from './pages/shared/Assistant';
+import AdminApp from './pages/admin/AdminApp';
+import PendingDoctors from './pages/admin/PendingDoctors';
+import AdminUsers from './pages/admin/AdminUsers';
 
-const App = () => {
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-emerald-50">
-      <h1 className="font-serif text-3xl text-emerald-900">MediBook</h1>
-      <p className="text-sm text-emerald-700">
-        Setup works: Tailwind is active and both fonts are loaded.
-      </p>
-      <p className="font-serif italic text-xs text-emerald-600">
-        This line should look like a serif.
-      </p>
-    </div>
-  );
-};
+const App = () => (
+  <Routes>
+    <Route path="/" element={<LandingPage />} />
+    <Route path="/login" element={<LoginPage />} />
+    <Route path="/signup" element={<PatientSignupPage />} />
+    <Route path="/signup/doctor" element={<DoctorSignupPage />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+    <Route element={<ProtectedRoute allow={['patient']} />}>
+      <Route path="/patient" element={<PatientApp />}>
+        <Route index element={<Navigate to="appointments" replace />} />
+        <Route path="appointments" element={<MyAppointments />} />
+        <Route path="doctors" element={<FindDoctors />} />
+        <Route path="doctors/:doctorId" element={<BookAppointment />} />
+        <Route path="assistant" element={<Assistant />} />
+        <Route path="profile" element={<Profile />} />
+      </Route>
+    </Route>
+
+    <Route element={<ProtectedRoute allow={['doctor']} />}>
+      <Route path="/doctor" element={<DoctorApp />}>
+        <Route index element={<Navigate to="appointments" replace />} />
+        <Route path="appointments" element={<DoctorAppointments />} />
+        <Route path="patients" element={<DoctorPatients />} />
+        <Route path="availability" element={<Availability />} />
+        <Route path="assistant" element={<Assistant />} />
+        <Route path="profile" element={<DoctorProfile />} />
+      </Route>
+    </Route>
+
+    <Route element={<ProtectedRoute allow={['admin']} />}>
+      <Route path="/admin" element={<AdminApp />}>
+        <Route index element={<Navigate to="doctors" replace />} />
+        <Route path="doctors" element={<PendingDoctors />} />
+        <Route path="users" element={<AdminUsers />} />
+      </Route>
+    </Route>
+
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes>
+);
 
 export default App;
