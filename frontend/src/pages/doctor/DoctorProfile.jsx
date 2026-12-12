@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import ErrorBanner from '@/components/common/ErrorBanner';
+import Field from '@/components/common/Field';
+import PageHeader from '@/components/common/PageHeader';
+import Spinner from '@/components/common/Spinner';
+import * as doctorsApi from '@/api/doctors';
+import { useApiData } from '@/hooks/useApiData';
+import { useAuth } from '@/context/useAuth';
+import { splitError } from '@/utils/form';
+import { missingProfileFields } from '@/utils/doctorProfile';
+
+const EMPTY = {
+  phone: '',
+  specialization: '',
+  qualification: '',
+  experienceYears: '',
+  consultationFee: '',
+  city: '',
+  clinicAddress: '',
+  bio: '',
+};
+
+const DoctorProfile = () => {
+  const { user } = useAuth();
+  const { data, loading, error, reload } = useApiData(() => doctorsApi.getMyProfile(), []);
+
+  const [form, setForm] = useState(EMPTY);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [banner, setBanner] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const profile = data?.profile;
+
+  useEffect(() => {
+    if (!profile) return;
+
+    setForm({
+      phone: profile.user?.phone ?? '',
+      specialization: profile.specialization ?? '',
+      qualification: profile.qualification ?? '',
+      experienceYears: profile.experienceYears ?? '',
+      consultationFee: profile.consultationFee ?? '',
+      city: profile.city ?? '',
+      clinicAddress: profile.clinicAddress ?? '',
+      bio: profile.bio ?? '',
+    });
+  }, [profile]);
+
+  const change = (event) => {
+    const { name, value } = event.target;
+    setForm(current => ({ ...current, [name]: value }));
+    setSaved(false);
+  };
+
+  const save = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setFieldErrors({});
+    setBanner('');
+    setSaved(false);
+
+    const payload = Object.fromEntries(
+      Object.entries(form).filter(([, value]) => value !== '' && value !== null),
+    );
+
+    try {
+      await doctorsApi.updateMyProfile(payload);
+      await reload();
+      setSaved(true);
+    } catch (err) {
+      const split = splitError(err);
+      setFieldErrors(split.fields);
+      setBanner(split.banner);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="py-20">
+        <Spinner label="Loading your profile" />
+      </div>
+    );
+  }
+
+  if (error) return <ErrorBanner message={error} />;
+
+  const missing = missingProfileFields(profile);
+
+  return (
+    <div>
+      <PageHeader title="Profile" subtitle="What patients see when they find you." />
+
+      {missing.length > 0 && (
+        <div className="mb-6 rounded-xl border border-primary/40 bg-primary/10 px-5 py-4">
+          <p className="text-sm font-medium">Patients cannot find you yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Fill in {missing.join(', ')} and save. Your profile then appears in search.
+          </p>
+        </div>
+      )}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[18rem_1fr]">
+        <aside className="grid gap-4 lg:sticky lg:top-24">
+          <section className="flex items-center gap-4 rounded-xl border border-border bg-card p-5">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-semibold text-accent-foreground">
+              {user?.name?.charAt(0)?.toUpperCase() ?? '?'}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{user?.name}</p>
+              <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-3 text-sm font-medium">Account</h2>
+            <dl className="grid gap-2 text-sm">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Approval</dt>
+                <dd className="font-medium">{profile?.isApproved ? 'Approved' : 'Pending'}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">In search</dt>
+                <dd className="font-medium">
+                  {profile?.isApproved && missing.length === 0 ? 'Listed' : 'Hidden'}
+                </dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Bookings</dt>
+                <dd className="font-medium">{profile?.isOnline === false ? 'Paused' : 'Open'}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Registration</dt>
+                <dd className="truncate font-medium">
+                  {profile?.nmcRegistrationNumber || 'Not given'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
+
+        <form onSubmit={save}>
+          <section className="mb-6 rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-4 font-medium">Practice</h2>
+
+            <div className="gap-x-4 sm:grid sm:grid-cols-2">
+              <Field
+                label="Specialization"
+                name="specialization"
+                value={form.specialization}
+                onChange={change}
+                error={fieldErrors.specialization}
+                placeholder="Cardiology"
+              />
+              <Field
+                label="Qualification"
+                name="qualification"
+                value={form.qualification}
+                onChange={change}
+                error={fieldErrors.qualification}
+                placeholder="MBBS, MD"
+              />
+              <Field
+                label="Years of experience"
+                name="experienceYears"
+                type="number"
+                min="0"
+                max="70"
+                value={form.experienceYears}
+                onChange={change}
+                error={fieldErrors.experienceYears}
+              />
+              <Field
+                label="Consultation fee"
+                name="consultationFee"
+                type="number"
+                min="0"
+                value={form.consultationFee}
+                onChange={change}
+                error={fieldErrors.consultationFee}
+                hint="In rupees"
+              />
+            </div>
+
+            <Field
+              label="About you"
+              name="bio"
+              error={fieldErrors.bio}
+              hint="A short paragraph patients read before booking"
+            >
+              <textarea
+                id="bio"
+                name="bio"
+                value={form.bio}
+                onChange={change}
+                rows={4}
+                maxLength={1000}
+                placeholder="Your approach, areas of interest, languages you speak..."
+                className="w-full resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+              />
+            </Field>
+          </section>
+
+          <section className="mb-6 rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-4 font-medium">Where to find you</h2>
+
+            <div className="gap-x-4 sm:grid sm:grid-cols-2">
+              <Field
+                label="City"
+                name="city"
+                value={form.city}
+                onChange={change}
+                error={fieldErrors.city}
+                hint="Patients filter by this"
+              />
+              <Field
+                label="Phone"
+                name="phone"
+                value={form.phone}
+                onChange={change}
+                error={fieldErrors.phone}
+                hint="10 digits"
+                inputMode="numeric"
+              />
+            </div>
+
+            <Field
+              label="Clinic address"
+              name="clinicAddress"
+              value={form.clinicAddress}
+              onChange={change}
+              error={fieldErrors.clinicAddress}
+              placeholder="12 Ashram Road, Ahmedabad"
+            />
+          </section>
+
+          <ErrorBanner message={banner} className="mb-4" />
+
+          <div className="flex items-center gap-4">
+            <Button type="submit" className="h-11 rounded-lg px-6" disabled={saving}>
+              {saving ? 'Saving...' : 'Save changes'}
+            </Button>
+            {saved && <p className="text-sm text-muted-foreground">Saved.</p>}
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default DoctorProfile;
