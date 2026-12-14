@@ -47,13 +47,12 @@ const ForgotPasswordPage = () => {
     return (
       <AuthShell
         title="Check your email"
-        subtitle="If that email is registered, a reset link is on its way."
         footer={backToLogin}
       >
         <div className="rounded-lg border border-border bg-card px-4 py-4 text-sm leading-relaxed text-muted-foreground">
           <p>
-            The link works once and expires in an hour. If nothing arrives in a few minutes, check
-            your spam folder.
+            The link works once and expires in 15 minutes. If nothing arrives in a few minutes,
+            check your spam folder.
           </p>
           <Button
             variant="ghost"

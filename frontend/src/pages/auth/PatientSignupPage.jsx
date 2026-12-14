@@ -44,7 +44,6 @@ const PatientSignupPage = () => {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Book appointments and keep track of your visits."
       footer={<>Already have an account? <Link to="/login" className="font-medium underline underline-offset-4 transition-opacity hover:opacity-70">Sign in</Link></>}
     >
       {error && <div className="mb-5 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm leading-relaxed text-destructive">{error}</div>}
@@ -55,8 +54,7 @@ const PatientSignupPage = () => {
         <Field label="Email" name="email" type="email" value={form.email} onChange={change}
           error={fieldErrors.email} placeholder="you@example.com" autoComplete="email" />
         <Field label="Phone" name="phone" value={form.phone} onChange={change}
-          error={fieldErrors.phone} placeholder="9876543210"
-          hint="10 digits, no spaces or country code" autoComplete="tel" />
+          error={fieldErrors.phone} placeholder="9876543210" autoComplete="tel" />
         <Field label="Password" name="password" type="password" value={form.password} onChange={change}
           error={fieldErrors.password} placeholder="At least 8 characters" autoComplete="new-password" />
 

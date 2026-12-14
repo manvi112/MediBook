@@ -98,7 +98,7 @@ const DoctorSignupPage = () => {
           <Field label="Email" name="email" type="email" value={form.email} onChange={change}
             error={fieldErrors.email} placeholder="you@clinic.com" autoComplete="email" />
           <Field label="Phone" name="phone" value={form.phone} onChange={change}
-            error={fieldErrors.phone} placeholder="9876543210" hint="10 digits" autoComplete="tel" />
+            error={fieldErrors.phone} placeholder="9876543210" autoComplete="tel" />
           <Field label="Specialization" name="specialization" value={form.specialization}
             onChange={change} error={fieldErrors.specialization} placeholder="Cardiology" />
           <Field label="City" name="city" value={form.city} onChange={change}
@@ -125,7 +125,7 @@ const DoctorSignupPage = () => {
           </Field>
         </div>
 
-        <p className="mb-5 text-xs text-muted-foreground">JPG, PNG or PDF, up to 5MB each.</p>
+        <p className="-mt-2.5 mb-6 text-xs text-muted-foreground">JPG, PNG or PDF, up to 5MB each.</p>
 
         <Button type="submit" disabled={submitting} className="h-11 w-full rounded-lg text-sm">
           {submitting ? 'Submitting...' : 'Submit for approval'}

@@ -151,6 +151,8 @@ const getMe = async (req, res) => {
 
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 
+const RESET_TOKEN_MINUTES = 15;
+
 const forgotPassword = async (req, res) => {
   const { email } = req.body;
 
@@ -160,11 +162,11 @@ const forgotPassword = async (req, res) => {
     const token = crypto.randomBytes(32).toString('hex');
 
     user.resetPasswordToken = hashToken(token);
-    user.resetPasswordExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+    user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_MINUTES * 60 * 1000);
     await user.save();
 
     const resetUrl = `${process.env.CLIENT_URL}/reset-password?token=${token}`;
-    const { subject, html } = passwordReset(user.name, resetUrl);
+    const { subject, html } = passwordReset(user.name, resetUrl, RESET_TOKEN_MINUTES);
 
     // not awaited: sending mail is slow, and whether it succeeds must not change
     // the response, which is deliberately identical in every case

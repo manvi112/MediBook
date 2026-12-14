@@ -11,10 +11,10 @@ const DashboardShell = ({ navItems, sidebarFooter = null, profileTo = null }) =>
   const [menuOpen, setMenuOpen] = useState(false);
 
   const linkClass = ({ isActive }) =>
-    `block rounded-lg border-l-4 px-3.5 py-2.5 text-sm transition-colors ${
+    `block rounded-lg px-4 py-2.5 text-sm transition-colors ${
       isActive
-        ? 'border-primary bg-primary/25 font-semibold text-foreground'
-        : 'border-transparent text-muted-foreground hover:bg-muted hover:text-foreground'
+        ? 'bg-primary/25 font-semibold text-foreground'
+        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
     }`;
 
   const profileContent = (

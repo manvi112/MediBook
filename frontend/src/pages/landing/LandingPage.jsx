@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { MeshGradient } from '@/components/ui/mesh-gradient';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/useAuth';
+import ThemeToggle from '@/components/layout/ThemeToggle';
 import Wordmark from '@/components/common/Wordmark';
 import { homeFor } from '@/utils/routes';
 
@@ -20,7 +21,7 @@ const STEPS = [
   },
   {
     title: 'Pick a time that actually exists',
-    body: 'Availability is worked out live from each doctor’s schedule, so a slot disappears the moment someone else takes it.',
+    body: 'You only see times your doctor is genuinely free, and a slot disappears the moment someone else books it.',
   },
   {
     title: 'Get it confirmed',
@@ -38,6 +39,8 @@ const LandingPage = () => {
           <Wordmark />
 
           <div className="flex items-center gap-2">
+            <ThemeToggle />
+
             {!loading && user ? (
               <Button
                 className="h-10 rounded-xl px-5"
@@ -107,9 +110,6 @@ const LandingPage = () => {
           </Button>
         </div>
 
-        <p className="text-xs text-foreground/60">
-          Free to use. Every doctor is verified before their profile goes live.
-        </p>
       </MeshGradient>
 
       {/* How it works */}
