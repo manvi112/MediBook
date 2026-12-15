@@ -4,8 +4,8 @@ import ConfirmButton from '@/components/common/ConfirmButton';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
+import { CardGridSkeleton } from '@/components/common/ListSkeletons';
 import Pagination from '@/components/common/Pagination';
-import Spinner from '@/components/common/Spinner';
 import * as adminApi from '@/api/admin';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
@@ -56,11 +56,7 @@ const PendingDoctors = () => {
         }
       />
 
-      {loading && (
-        <div className="py-16">
-          <Spinner label="Loading applications" />
-        </div>
-      )}
+      {loading && <CardGridSkeleton count={2} columns="" />}
 
       <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />

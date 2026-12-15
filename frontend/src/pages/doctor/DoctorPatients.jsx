@@ -1,7 +1,7 @@
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
-import Spinner from '@/components/common/Spinner';
+import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import { useQuery } from '@tanstack/react-query';
 import { myPatientsQuery } from '@/lib/queries';
 import { formatDate } from '@/utils/date';
@@ -22,11 +22,7 @@ const DoctorPatients = () => {
         }
       />
 
-      {loading && (
-        <div className="py-16">
-          <Spinner label="Loading patients" />
-        </div>
-      )}
+      {loading && <RowListSkeleton count={5} />}
 
       <ErrorBanner message={!loading ? error?.message : ''} />
 

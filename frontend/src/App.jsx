@@ -2,8 +2,7 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import LandingPage from './pages/landing/LandingPage';
 import LoginPage from './pages/auth/LoginPage';
-import PatientSignupPage from './pages/auth/PatientSignupPage';
-import DoctorSignupPage from './pages/auth/DoctorSignupPage';
+import SignupPage from './pages/auth/SignupPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import PatientApp from './pages/patient/PatientApp';
@@ -25,8 +24,8 @@ const App = () => (
   <Routes>
     <Route path="/" element={<LandingPage />} />
     <Route path="/login" element={<LoginPage />} />
-    <Route path="/signup" element={<PatientSignupPage />} />
-    <Route path="/signup/doctor" element={<DoctorSignupPage />} />
+    <Route path="/signup" element={<SignupPage />} />
+    <Route path="/signup/doctor" element={<SignupPage initialRole="doctor" />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
 

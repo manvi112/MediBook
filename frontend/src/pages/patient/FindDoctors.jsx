@@ -4,7 +4,7 @@ import DoctorCard from '@/components/common/DoctorCard';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
-import Spinner from '@/components/common/Spinner';
+import { CardGridSkeleton } from '@/components/common/ListSkeletons';
 import { inputClass } from '@/components/common/Field';
 import { useQuery } from '@tanstack/react-query';
 import { doctorListQuery } from '@/lib/queries';
@@ -86,11 +86,7 @@ const FindDoctors = () => {
         />
       </div>
 
-      {loading && (
-        <div className="py-16">
-          <Spinner label="Loading doctors" />
-        </div>
-      )}
+      {loading && <CardGridSkeleton count={6} columns="sm:grid-cols-2 xl:grid-cols-3" />}
 
       <ErrorBanner message={!loading ? error?.message : ''} />
 

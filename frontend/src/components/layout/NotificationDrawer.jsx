@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import Spinner from '@/components/common/Spinner';
+import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as notificationsApi from '@/api/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
@@ -122,11 +122,7 @@ const NotificationDrawer = ({ open, onClose }) => {
         </header>
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {loading && (
-            <div className="py-12">
-              <Spinner label="Loading" />
-            </div>
-          )}
+          {loading && <RowListSkeleton count={4} />}
 
           {!loading && error && (
             <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">

@@ -180,4 +180,32 @@
   body {
     @apply bg-background text-foreground;
   }
+
+  /*
+    Stop Chrome repainting autofilled fields pale blue.
+
+    When Chrome fills a saved name or email it paints its own background, and
+    it does it in a way that plain background-color cannot override - which is
+    why the field turned light even though bg-background was still set.
+
+    A large inset box-shadow CAN cover it, so the theme colour is painted back
+    over the top. -webkit-text-fill-color restores the text, which Chrome
+    otherwise forces to near-black and which would vanish in dark mode, and
+    caret-color does the same for the cursor.
+
+    The absurd transition delay is the standard trick for the flash: Chrome
+    animates its background in, so delaying that animation past any plausible
+    session means it never arrives.
+  */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: var(--foreground);
+    -webkit-box-shadow: 0 0 0 1000px var(--background) inset;
+    box-shadow: 0 0 0 1000px var(--background) inset;
+    caret-color: var(--foreground);
+    transition: background-color 600000s 0s, color 600000s 0s;
+  }
 }

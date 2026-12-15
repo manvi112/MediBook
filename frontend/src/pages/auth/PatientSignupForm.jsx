@@ -1,0 +1,68 @@
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Field from '@/components/common/Field';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/context/useAuth';
+import { homeFor } from '@/utils/routes';
+import { splitError } from '@/utils/form';
+
+
+const PatientSignupForm = () => {
+  const { signupPatient } = useAuth();
+  const navigate = useNavigate();
+
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+
+  const change = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setFieldErrors({});
+    setSubmitting(true);
+
+    try {
+      const created = await signupPatient(form);
+      navigate(homeFor(created.role), { replace: true });
+    } catch (err) {
+      const { banner, fields } = splitError(err);
+      setError(banner);
+      setFieldErrors(fields);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+      {error && (
+        <div className="mb-5 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm leading-relaxed text-destructive">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={submit} noValidate>
+        <div className="grid gap-x-4 sm:grid-cols-2">
+          <Field label="Full name" name="name" value={form.name} onChange={change}
+            error={fieldErrors.name} placeholder="Manvi Patel" autoComplete="name" />
+          <Field label="Email" name="email" type="email" value={form.email} onChange={change}
+            error={fieldErrors.email} placeholder="you@example.com" autoComplete="email" />
+          <Field label="Phone" name="phone" value={form.phone} onChange={change}
+            error={fieldErrors.phone} placeholder="9876543210" autoComplete="tel" />
+          <Field label="Password" name="password" type="password" value={form.password}
+            onChange={change} error={fieldErrors.password} placeholder="At least 8 characters"
+            autoComplete="new-password" />
+        </div>
+
+        <Button type="submit" disabled={submitting} className="mt-1 h-11 w-full rounded-lg text-sm">
+          {submitting ? 'Creating account...' : 'Create account'}
+        </Button>
+      </form>
+    </>
+  );
+};
+
+export default PatientSignupForm;

@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import ConfirmButton from '@/components/common/ConfirmButton';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
+import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import Pagination from '@/components/common/Pagination';
-import Spinner from '@/components/common/Spinner';
 import * as adminApi from '@/api/admin';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
@@ -56,11 +56,7 @@ const AdminUsers = () => {
         }
       />
 
-      {loading && (
-        <div className="py-16">
-          <Spinner label="Loading users" />
-        </div>
-      )}
+      {loading && <RowListSkeleton count={6} />}
 
       <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />

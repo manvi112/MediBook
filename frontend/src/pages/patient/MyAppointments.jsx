@@ -7,7 +7,7 @@ import ConfirmButton from '@/components/common/ConfirmButton';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
-import Spinner from '@/components/common/Spinner';
+import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
@@ -59,8 +59,15 @@ const MyAppointments = () => {
       />
 
       {loading && (
-        <div className="py-16">
-          <Spinner label="Loading your appointments" />
+        <div className="grid gap-10">
+          <section>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Upcoming</h2>
+            <RowListSkeleton count={1} />
+          </section>
+          <section>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past</h2>
+            <RowListSkeleton count={3} />
+          </section>
         </div>
       )}
 
