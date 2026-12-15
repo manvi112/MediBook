@@ -5,7 +5,8 @@ import EmptyState from '@/components/common/EmptyState';
 import Spinner from '@/components/common/Spinner';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
 import { addDays, dateParts, formatDate, formatTime, relativeDay, todayIso } from '@/utils/date';
 
 const MAX_DAYS_AHEAD = 30;
@@ -20,8 +21,18 @@ const BookAppointment = () => {
   const [booking, setBooking] = useState(false);
   const [bookError, setBookError] = useState('');
 
-  const doctorQuery = useApiData(() => doctorsApi.getById(doctorId), [doctorId]);
-  const slotsQuery = useApiData(() => doctorsApi.getSlots(doctorId, date), [doctorId, date]);
+  const queryClient = useQueryClient();
+
+  const doctorQuery = useQuery({
+    queryKey: queryKeys.doctors.byId(doctorId),
+    queryFn: () => doctorsApi.getById(doctorId),
+  });
+
+  const slotsQuery = useQuery({
+    queryKey: queryKeys.doctors.slots(doctorId, date),
+    queryFn: () => doctorsApi.getSlots(doctorId, date),
+    staleTime: 0,
+  });
 
   const doctor = doctorQuery.data?.doctor;
   const slots = slotsQuery.data?.availableSlots ?? [];
@@ -45,17 +56,20 @@ const BookAppointment = () => {
         startTime: slot,
         ...(reason.trim() && { reason: reason.trim() }),
       });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.doctors.slots(doctorId, date) });
+
       navigate('/patient/appointments');
     } catch (err) {
       setBookError(err.message);
       setSlot('');
-      slotsQuery.reload();
+      slotsQuery.refetch();
     } finally {
       setBooking(false);
     }
   };
 
-  if (doctorQuery.loading) {
+  if (doctorQuery.isLoading) {
     return (
       <div className="py-20">
         <Spinner label="Loading doctor" />
@@ -67,7 +81,7 @@ const BookAppointment = () => {
     return (
       <EmptyState
         title="Doctor not found"
-        body={doctorQuery.error || 'This doctor may no longer be accepting appointments.'}
+        body={doctorQuery.error?.message || 'This doctor may no longer be accepting appointments.'}
         action={
           <Button nativeButton={false} variant="outline" className="rounded-lg" render={<Link to="/patient/doctors" />}>
             Back to search
@@ -158,26 +172,26 @@ const BookAppointment = () => {
           {formatDate(date)} &middot; {relativeDay(date)}
         </p>
 
-        {slotsQuery.loading && (
+        {slotsQuery.isLoading && (
           <div className="py-10">
             <Spinner label="Checking availability" />
           </div>
         )}
 
-        {!slotsQuery.loading && slotsQuery.error && (
+        {!slotsQuery.isLoading && slotsQuery.error && (
           <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm text-destructive">
-            {slotsQuery.error}
+            {slotsQuery.error.message}
           </div>
         )}
 
-        {!slotsQuery.loading && !slotsQuery.error && slots.length === 0 && (
+        {!slotsQuery.isLoading && !slotsQuery.error && slots.length === 0 && (
           <EmptyState
             title="No slots on this day"
             body="The doctor either does not consult on this day, or is fully booked. Try another date."
           />
         )}
 
-        {!slotsQuery.loading && !slotsQuery.error && slots.length > 0 && (
+        {!slotsQuery.isLoading && !slotsQuery.error && slots.length > 0 && (
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
             {slots.map((time) => (
               <button

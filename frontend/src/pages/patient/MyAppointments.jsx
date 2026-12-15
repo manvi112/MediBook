@@ -9,14 +9,15 @@ import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import Spinner from '@/components/common/Spinner';
 import * as appointmentsApi from '@/api/appointments';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { patientAppointmentsQuery } from '@/lib/queries';
 import { formatDate, isUpcoming, relativeDay } from '@/utils/date';
 
 const MyAppointments = () => {
-  const { data, loading, error, reload } = useApiData(
-    () => appointmentsApi.listForPatient({ limit: 100 }),
-    [],
-  );
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery(patientAppointmentsQuery);
 
   const [cancellingId, setCancellingId] = useState(null);
   const [cancelError, setCancelError] = useState('');
@@ -35,7 +36,8 @@ const MyAppointments = () => {
     try {
 
       await appointmentsApi.updateStatus(id, 'cancelled');
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setCancelError(err.message);
     } finally {
@@ -62,7 +64,7 @@ const MyAppointments = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={cancelError} className="mb-4" />
 
       {!loading && !error && (

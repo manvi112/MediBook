@@ -6,8 +6,8 @@ import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import Spinner from '@/components/common/Spinner';
 import { inputClass } from '@/components/common/Field';
-import * as doctorsApi from '@/api/doctors';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery } from '@tanstack/react-query';
+import { doctorListQuery } from '@/lib/queries';
 import { useDebounced } from '@/hooks/useDebounced';
 
 const EMPTY = { name: '', specialization: '', city: '' };
@@ -21,16 +21,12 @@ const FindDoctors = () => {
   const specialization = useDebounced(form.specialization);
   const city = useDebounced(form.city);
 
-  const { data, loading, error } = useApiData(
-    () =>
-      doctorsApi.list({
-        limit: 50,
-        ...(name && { name }),
-        ...(specialization && { specialization }),
-        ...(city && { city }),
-      }),
-    [name, specialization, city],
-  );
+  const filters = { name, specialization, city };
+
+  const { data, isLoading: loading, error } = useQuery({
+    ...doctorListQuery(filters),
+    placeholderData: previous => previous,
+  });
 
   const doctors = data?.doctors ?? [];
   const isFiltered = Boolean(name || specialization || city);
@@ -96,7 +92,7 @@ const FindDoctors = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
 
       {!loading && !error && doctors.length === 0 && (
         <EmptyState

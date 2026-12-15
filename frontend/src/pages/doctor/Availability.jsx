@@ -6,7 +6,9 @@ import Spinner from '@/components/common/Spinner';
 import * as doctorsApi from '@/api/doctors';
 import TimeOffSection from '@/components/doctor/TimeOffSection';
 import { defaultWeeklyAvailability } from '@/utils/defaultSchedule';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { myDoctorProfileQuery } from '@/lib/queries';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
@@ -17,7 +19,12 @@ const timeInput =
   'transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40';
 
 const Availability = () => {
-  const { data, loading, error, reload } = useApiData(() => doctorsApi.getMyProfile(), []);
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery(myDoctorProfileQuery);
+
+  const refreshProfile = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
 
   const [shifts, setShifts] = useState([]);
   const [isOnline, setIsOnline] = useState(true);
@@ -114,7 +121,7 @@ const Availability = () => {
       await doctorsApi.updateAvailability(
         shifts.map(shift => ({ ...shift, slotDurationMinutes: Number(shift.slotDurationMinutes) })),
       );
-      await reload();
+      await refreshProfile();
       setSaved(true);
     } catch (err) {
       setSaveError(err.message);
@@ -130,7 +137,7 @@ const Availability = () => {
 
     try {
       await doctorsApi.updateMyProfile({ isOnline: next });
-      await reload();
+      await refreshProfile();
     } catch (err) {
       setIsOnline(!next); 
       setSaveError(err.message);
@@ -145,7 +152,7 @@ const Availability = () => {
     );
   }
 
-  if (error) return <ErrorBanner message={error} />;
+  if (error) return <ErrorBanner message={error.message} />;
 
   return (
     <div className="max-w-4xl">

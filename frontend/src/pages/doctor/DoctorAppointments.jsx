@@ -8,16 +8,17 @@ import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import Spinner from '@/components/common/Spinner';
 import * as appointmentsApi from '@/api/appointments';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { doctorAppointmentsQuery } from '@/lib/queries';
 
 const byDate = (a, b) =>
   a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
 
 const DoctorAppointments = () => {
-  const { data, loading, error, reload } = useApiData(
-    () => appointmentsApi.listForDoctor({ limit: 100 }),
-    [],
-  );
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery(doctorAppointmentsQuery);
 
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -33,7 +34,8 @@ const DoctorAppointments = () => {
 
     try {
       await appointmentsApi.updateStatus(id, status);
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -103,7 +105,7 @@ const DoctorAppointments = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />
 
       {!loading && !error && (

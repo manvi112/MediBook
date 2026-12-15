@@ -2,18 +2,24 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import Spinner from '@/components/common/Spinner';
 import * as notificationsApi from '@/api/notifications';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { notificationsListQuery } from '@/lib/queries';
 import { timeAgo } from '@/utils/date';
 
 
-const NotificationDrawer = ({ open, onClose, onChange }) => {
+const NotificationDrawer = ({ open, onClose }) => {
   const [busyId, setBusyId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
 
-  const { data, loading, error, reload } = useApiData(
-    () => (open ? notificationsApi.list({ limit: 50 }) : Promise.resolve(null)),
-    [open],
-  );
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery({
+    ...notificationsListQuery,
+    enabled: open,
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
 
   const notifications = data?.notifications ?? [];
   const unreadCount = data?.unreadCount ?? 0;
@@ -39,8 +45,7 @@ const NotificationDrawer = ({ open, onClose, onChange }) => {
     setBusyId(id);
     try {
       await notificationsApi.markAsRead(id);
-      await reload();
-      onChange?.();
+      await refresh();
     } catch {
     } finally {
       setBusyId(null);
@@ -53,8 +58,7 @@ const NotificationDrawer = ({ open, onClose, onChange }) => {
       await Promise.all(
         notifications.filter(n => !n.isRead).map(n => notificationsApi.markAsRead(n._id)),
       );
-      await reload();
-      onChange?.();
+      await refresh();
     } catch {
     } finally {
       setMarkingAll(false);
@@ -126,7 +130,7 @@ const NotificationDrawer = ({ open, onClose, onChange }) => {
 
           {!loading && error && (
             <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-              {error}
+              {error.message}
             </p>
           )}
 

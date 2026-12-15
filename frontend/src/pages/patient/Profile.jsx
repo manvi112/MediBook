@@ -3,7 +3,9 @@ import { Button } from '@/components/ui/button';
 import Field from '@/components/common/Field';
 import Spinner from '@/components/common/Spinner';
 import * as patientApi from '@/api/patient';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { patientProfileQuery } from '@/lib/queries';
 import { useAuth } from '@/context/useAuth';
 import { splitError } from '@/utils/form';
 
@@ -30,7 +32,9 @@ const EMPTY = {
 
 const Profile = () => {
   const { user } = useAuth();
-  const { data, loading, error, reload } = useApiData(() => patientApi.getMyProfile(), []);
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery(patientProfileQuery);
 
   const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -86,7 +90,7 @@ const Profile = () => {
 
     try {
       await patientApi.updateMyProfile(payload);
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.patient.myProfile });
       setSaved(true);
     } catch (err) {
       const split = splitError(err);
@@ -108,7 +112,7 @@ const Profile = () => {
   if (error) {
     return (
       <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm text-destructive">
-        {error}
+        {error.message}
       </div>
     );
   }

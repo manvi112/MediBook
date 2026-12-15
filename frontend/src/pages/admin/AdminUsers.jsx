@@ -6,7 +6,9 @@ import PageHeader from '@/components/common/PageHeader';
 import Pagination from '@/components/common/Pagination';
 import Spinner from '@/components/common/Spinner';
 import * as adminApi from '@/api/admin';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { adminUsersQuery } from '@/lib/queries';
 import { formatDate } from '@/utils/date';
 
 const ROLE_STYLES = {
@@ -17,10 +19,12 @@ const ROLE_STYLES = {
 const AdminUsers = () => {
   const [page, setPage] = useState(1);
 
-  const { data, loading, error, reload } = useApiData(
-    () => adminApi.listUsers({ page, limit: 20 }),
-    [page],
-  );
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery({
+    ...adminUsersQuery(page),
+    placeholderData: previous => previous,
+  });
 
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -35,7 +39,7 @@ const AdminUsers = () => {
       await (action === 'deactivate'
         ? adminApi.deactivateUser(userId)
         : adminApi.reactivateUser(userId));
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.allUsers });
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -58,7 +62,7 @@ const AdminUsers = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />
 
       {!loading && !error && (

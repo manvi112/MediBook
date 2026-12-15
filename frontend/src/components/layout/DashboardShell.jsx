@@ -6,7 +6,12 @@ import ThemeToggle from '@/components/layout/ThemeToggle';
 import { useAuth } from '@/context/useAuth';
 
 
-const DashboardShell = ({ navItems, sidebarFooter = null, profileTo = null }) => {
+const DashboardShell = ({
+  navItems,
+  sidebarFooter = null,
+  profileTo = null,
+  profilePrefetch = null,
+}) => {
   const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -32,6 +37,8 @@ const DashboardShell = ({ navItems, sidebarFooter = null, profileTo = null }) =>
   const profile = profileTo ? (
     <NavLink
       to={profileTo}
+      onPointerEnter={profilePrefetch}
+      onFocus={profilePrefetch}
       onClick={() => setMenuOpen(false)}
       className={({ isActive }) =>
         `flex items-center gap-3 rounded-xl border px-3.5 py-3 transition-colors ${
@@ -85,7 +92,13 @@ const DashboardShell = ({ navItems, sidebarFooter = null, profileTo = null }) =>
         <aside className="sticky top-16 hidden h-[calc(100svh-4rem)] w-60 shrink-0 flex-col border-r border-border px-4 py-6 md:flex">
           <nav className="flex flex-col gap-1">
             {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} className={linkClass}>
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={linkClass}
+                onPointerEnter={item.prefetch}
+                onFocus={item.prefetch}
+              >
                 <span className="flex items-center justify-between gap-2">
                   {item.label}
                   {item.badge > 0 && (
@@ -113,6 +126,7 @@ const DashboardShell = ({ navItems, sidebarFooter = null, profileTo = null }) =>
                   key={item.to}
                   to={item.to}
                   className={linkClass}
+                  onPointerDown={item.prefetch}
                   onClick={() => setMenuOpen(false)}
                 >
                   <span className="flex items-center justify-between gap-2">

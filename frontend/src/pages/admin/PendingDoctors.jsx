@@ -7,15 +7,19 @@ import PageHeader from '@/components/common/PageHeader';
 import Pagination from '@/components/common/Pagination';
 import Spinner from '@/components/common/Spinner';
 import * as adminApi from '@/api/admin';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { adminPendingDoctorsQuery } from '@/lib/queries';
 import { formatDate } from '@/utils/date';
 
 const PendingDoctors = () => {
   const [page, setPage] = useState(1);
-  const { data, loading, error, reload } = useApiData(
-    () => adminApi.pendingDoctors({ page, limit: 20 }),
-    [page],
-  );
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery({
+    ...adminPendingDoctorsQuery(page),
+    placeholderData: previous => previous,
+  });
 
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState('');
@@ -30,7 +34,8 @@ const PendingDoctors = () => {
       await (action === 'approve'
         ? adminApi.approveDoctor(profileId)
         : adminApi.rejectDoctor(profileId));
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.admin.allPendingDoctors });
+      queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -57,7 +62,7 @@ const PendingDoctors = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />
 
       {!loading && !error && doctors.length === 0 && (

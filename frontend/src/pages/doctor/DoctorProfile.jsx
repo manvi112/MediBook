@@ -5,7 +5,9 @@ import Field from '@/components/common/Field';
 import PageHeader from '@/components/common/PageHeader';
 import Spinner from '@/components/common/Spinner';
 import * as doctorsApi from '@/api/doctors';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
+import { myDoctorProfileQuery } from '@/lib/queries';
 import { useAuth } from '@/context/useAuth';
 import { splitError } from '@/utils/form';
 import { missingProfileFields } from '@/utils/doctorProfile';
@@ -23,7 +25,9 @@ const EMPTY = {
 
 const DoctorProfile = () => {
   const { user } = useAuth();
-  const { data, loading, error, reload } = useApiData(() => doctorsApi.getMyProfile(), []);
+  const queryClient = useQueryClient();
+
+  const { data, isLoading: loading, error } = useQuery(myDoctorProfileQuery);
 
   const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -67,7 +71,7 @@ const DoctorProfile = () => {
 
     try {
       await doctorsApi.updateMyProfile(payload);
-      await reload();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
       setSaved(true);
     } catch (err) {
       const split = splitError(err);
@@ -86,7 +90,7 @@ const DoctorProfile = () => {
     );
   }
 
-  if (error) return <ErrorBanner message={error} />;
+  if (error) return <ErrorBanner message={error.message} />;
 
   const missing = missingProfileFields(profile);
 

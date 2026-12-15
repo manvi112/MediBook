@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL ?? 'http://localhost:4000/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
 });
 
@@ -19,7 +19,9 @@ api.interceptors.response.use(
       data?.message ??
       (error.code === 'ERR_NETWORK'
         ? 'Cannot reach the server. Is the backend running on port 4000?'
-        : 'Something went wrong. Please try again.');
+        : error.response?.status >= 500
+          ? 'Cannot reach the server. Is the backend running on port 4000?'
+          : 'Something went wrong. Please try again.');
 
     const normalised = new Error(message);
     normalised.status = error.response?.status;

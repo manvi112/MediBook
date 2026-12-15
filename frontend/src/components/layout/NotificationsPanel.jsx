@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import NotificationDrawer from '@/components/layout/NotificationDrawer';
-import * as notificationsApi from '@/api/notifications';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery } from '@tanstack/react-query';
+import { notificationsUnreadQuery } from '@/lib/queries';
 
 
 const NotificationsPanel = ({ children }) => {
-  const { data, reload } = useApiData(() => notificationsApi.list({ limit: 1 }), []);
+  const { data } = useQuery(notificationsUnreadQuery);
   const [open, setOpen] = useState(false);
 
   const unread = data?.unreadCount ?? 0;
@@ -47,7 +47,7 @@ const NotificationsPanel = ({ children }) => {
   return (
     <>
       {children(trigger)}
-      <NotificationDrawer open={open} onClose={() => setOpen(false)} onChange={reload} />
+      <NotificationDrawer open={open} onClose={() => setOpen(false)} />
     </>
   );
 };

@@ -2,12 +2,12 @@ import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import Spinner from '@/components/common/Spinner';
-import * as doctorsApi from '@/api/doctors';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery } from '@tanstack/react-query';
+import { myPatientsQuery } from '@/lib/queries';
 import { formatDate } from '@/utils/date';
 
 const DoctorPatients = () => {
-  const { data, loading, error } = useApiData(() => doctorsApi.getMyPatients({ limit: 50 }), []);
+  const { data, isLoading: loading, error } = useQuery(myPatientsQuery);
 
   const patients = data?.patients ?? [];
 
@@ -28,7 +28,7 @@ const DoctorPatients = () => {
         </div>
       )}
 
-      <ErrorBanner message={!loading ? error : ''} />
+      <ErrorBanner message={!loading ? error?.message : ''} />
 
       {!loading && !error && patients.length === 0 && (
         <EmptyState

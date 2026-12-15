@@ -6,7 +6,8 @@ import StatusBadge from '@/components/common/StatusBadge';
 import { inputClass } from '@/components/common/Field';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
-import { useApiData } from '@/hooks/useApiData';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/queryKeys';
 import { useDebounced } from '@/hooks/useDebounced';
 import { formatDate, formatTime, todayIso } from '@/utils/date';
 
@@ -67,10 +68,13 @@ const TimeOffSection = ({ profile, onSaved }) => {
 
   const valid = draft.startDate && draft.endDate && draft.startDate <= draft.endDate;
 
-  const conflicts = useApiData(
-    () => (valid ? doctorsApi.getTimeOffConflicts(JSON.parse(query)) : Promise.resolve(null)),
-    [query, valid],
-  );
+  const queryClient = useQueryClient();
+  const conflicts = useQuery({
+    queryKey: queryKeys.doctors.timeOffConflicts(query),
+    queryFn: () => doctorsApi.getTimeOffConflicts(JSON.parse(query)),
+    enabled: valid,
+    staleTime: 0,
+  });
 
   const clashing = conflicts.data?.appointments ?? [];
   const counts = conflicts.data?.counts;
@@ -125,7 +129,10 @@ const TimeOffSection = ({ profile, onSaved }) => {
 
     try {
       await appointmentsApi.updateStatus(id, 'cancelled');
-      await conflicts.reload();
+      await conflicts.refetch();
+      // the doctor's own appointment list and the patient's both just changed
+      queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setSaveError(err.message);
     } finally {
@@ -216,17 +223,17 @@ const TimeOffSection = ({ profile, onSaved }) => {
         {/* what this period would cost, before it is committed to */}
         {valid && (
           <div className="mt-4">
-            {conflicts.loading && (
+            {conflicts.isLoading && (
               <p className="text-sm text-muted-foreground">Checking for clashes...</p>
             )}
 
-            {!conflicts.loading && clashing.length === 0 && (
+            {!conflicts.isLoading && clashing.length === 0 && (
               <p className="text-sm text-muted-foreground">
                 Nothing booked in this period.
               </p>
             )}
 
-            {!conflicts.loading && clashing.length > 0 && (
+            {!conflicts.isLoading && clashing.length > 0 && (
               <div className="rounded-lg border border-border bg-muted/40 p-4">
                 <p className="text-sm font-medium">
                   {counts?.confirmed ?? 0} confirmed and {counts?.pending ?? 0} awaiting you fall
