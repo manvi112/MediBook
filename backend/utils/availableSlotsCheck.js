@@ -28,7 +28,7 @@ export const CLINIC_TIME_ZONE = 'Asia/Kolkata';
 
 export const MIN_LEAD_MINUTES = 15;
 
-const clinicNow = () => {
+export const clinicNow = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: CLINIC_TIME_ZONE,
     year: 'numeric',

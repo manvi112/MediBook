@@ -1,7 +1,12 @@
 import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
 import { isProfileComplete } from '../utils/doctorVisibility.js';
-import { availableSlotsCheck, bookingWindowError, getShiftForSlot } from '../utils/availableSlotsCheck.js';
+import {
+  availableSlotsCheck,
+  bookingWindowError,
+  clinicNow,
+  getShiftForSlot,
+} from '../utils/availableSlotsCheck.js';
 
 import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
@@ -22,6 +27,29 @@ import {
 // appointment itself as doctorSnapshot, taken when it was booked. The address is
 // the opposite case, where the patient wants today's value, because that is where
 // they actually have to go.
+// the two statuses that still describe an appointment that is going to happen;
+// the same pair the partial unique index treats as live
+const ACTIVE_STATUSES = ['pending', 'confirmed'];
+
+const applyUpcoming = (filter, query) => {
+  if (query.upcoming !== 'true') return { date: -1 };
+
+  const { date: today, minutes } = clinicNow();
+  const startOfToday = new Date(`${today}T00:00:00.000Z`);
+  const nowTime = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+  filter.$or = [
+    { date: { $gt: startOfToday } },
+    { date: startOfToday, startTime: { $gte: nowTime } },
+  ];
+
+  if (!query.status) {
+    filter.status = { $in: ACTIVE_STATUSES };
+  }
+
+  return { date: 1, startTime: 1 };
+};
+
 const withDoctorInfo = async (appointments) => {
   const doctorIds = appointments.map(a => a.doctor?._id).filter(Boolean);
   const profiles = await doctorProfileModel
@@ -134,11 +162,13 @@ export const getPatientAppointments = async (req, res) => {
     filter.status = req.query.status;
   }
 
+  const sort = applyUpcoming(filter, req.query);
+
   const [appointments, total] = await Promise.all([
     appointmentModel.find(filter)
       .populate('patient', 'name email phone')
       .populate('doctor', 'name email phone')
-      .sort({ date: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit),
     appointmentModel.countDocuments(filter),
@@ -159,11 +189,13 @@ export const getDoctorAppointments = async (req, res) => {
     filter.status = req.query.status;
   }
 
+  const sort = applyUpcoming(filter, req.query);
+
   const [appointments, total] = await Promise.all([
     appointmentModel.find(filter)
       .populate('patient', 'name email phone')
       .populate('doctor', 'name')
-      .sort({ date: -1 })
+      .sort(sort)
       .skip(skip)
       .limit(limit),
     appointmentModel.countDocuments(filter),

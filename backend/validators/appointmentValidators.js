@@ -14,5 +14,6 @@ export const updateAppointmentStatusSchema = z.object({
 
 export const appointmentListQuerySchema = z.object({
   status: appointmentStatus.optional(),
+  upcoming: z.enum(['true', 'false']).optional(),
   ...pageQuery,
 });
