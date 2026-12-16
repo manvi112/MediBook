@@ -289,7 +289,7 @@ const Availability = () => {
       </div>
 
       <div className="mt-12 border-t border-border pt-10">
-        <TimeOffSection profile={profile} onSaved={reload} />
+        <TimeOffSection profile={profile} onSaved={refreshProfile} />
       </div>
     </div>
   );

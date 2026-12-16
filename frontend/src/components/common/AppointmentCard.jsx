@@ -39,10 +39,7 @@ const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, high
       <div className="min-w-0 flex-1">
         {/* justify-between pushes the badge to the far edge of the content
             column instead of letting it sit against the name */}
-        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-          <p className="font-semibold">{name}</p>
-          <StatusBadge status={status} />
-        </div>
+        <p className="font-semibold">{name}</p>
 
         {forPatient && doctorSnapshot?.specialization && (
           <p className="mt-0.5 text-sm text-muted-foreground">{doctorSnapshot.specialization}</p>
@@ -91,7 +88,10 @@ const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, high
         )}
       </div>
 
-      {actions && <div className="shrink-0 sm:ml-2">{actions}</div>}
+      <div className="flex shrink-0 flex-col items-end gap-2.5 sm:ml-2">
+        <StatusBadge status={status} />
+        {actions}
+      </div>
     </article>
   );
 };

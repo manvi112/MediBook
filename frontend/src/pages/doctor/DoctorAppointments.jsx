@@ -1,19 +1,53 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Card } from '@/components/ui/card';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import AppointmentCard from '@/components/common/AppointmentCard';
-import AppointmentRow from '@/components/common/AppointmentRow';
 import ConfirmButton from '@/components/common/ConfirmButton';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
+import StatusBadge from '@/components/common/StatusBadge';
 import { CardGridSkeleton, RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { doctorAppointmentsQuery } from '@/lib/queries';
+import { formatDate, formatDateShort, formatTime, todayIso } from '@/utils/date';
 
 const byDate = (a, b) =>
   a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
+
+const dayOf = (appointment) => appointment.date.slice(0, 10);
+
+const ScheduleRow = ({ appointment }) => {
+  const name = appointment.patient?.name ?? 'Patient';
+
+  return (
+    <li className="flex items-center gap-3 rounded-[10px] bg-muted/40 px-3 py-2.5 sm:gap-4">
+      <span className="shrink-0 whitespace-nowrap text-sm font-medium">
+        {formatTime(appointment.startTime)} &ndash; {formatTime(appointment.endTime)}
+      </span>
+
+      <Avatar className="size-8 shrink-0">
+        <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
+          {name.charAt(0).toUpperCase()}
+        </AvatarFallback>
+      </Avatar>
+
+      <p className="min-w-0 flex-1 truncate text-sm font-medium">{name}</p>
+
+      {appointment.status === 'pending' && <StatusBadge status="pending" />}
+    </li>
+  );
+};
 
 const DoctorAppointments = () => {
   const queryClient = useQueryClient();
@@ -24,9 +58,25 @@ const DoctorAppointments = () => {
   const [actionError, setActionError] = useState('');
 
   const appointments = data?.appointments ?? [];
-  const pending = appointments.filter(a => a.status === 'pending').sort(byDate);
-  const confirmed = appointments.filter(a => a.status === 'confirmed').sort(byDate);
-  const settled = appointments.filter(a => ['completed', 'cancelled'].includes(a.status));
+  const today = todayIso();
+
+  const todaysSchedule = appointments
+    .filter(a => dayOf(a) === today && ['pending', 'confirmed'].includes(a.status))
+    .sort(byDate);
+
+  const needsResponse = appointments.filter(a => a.status === 'pending').sort(byDate);
+
+  const upcomingLater = appointments
+    .filter(a => a.status === 'confirmed' && dayOf(a) > today)
+    .sort(byDate);
+
+  const past = appointments
+    .filter(
+      a =>
+        ['completed', 'cancelled'].includes(a.status) ||
+        (a.status === 'confirmed' && dayOf(a) < today),
+    )
+    .sort((a, b) => byDate(b, a));
 
   const setStatus = async (id, status) => {
     setBusyId(id);
@@ -49,13 +99,17 @@ const DoctorAppointments = () => {
     if (appointment.status === 'pending') {
       return (
         <div className="flex items-center gap-1.5">
-          <Button
-            className="h-8 rounded-lg px-3 text-xs"
-            disabled={busy}
-            onClick={() => setStatus(appointment._id, 'confirmed')}
-          >
-            {busy ? 'Working...' : 'Confirm'}
-          </Button>
+          <ConfirmButton
+            label="Confirm"
+            confirmLabel="Yes, confirm"
+            pendingLabel="Working..."
+            title="Confirm this appointment?"
+            description="The patient is told the time is booked in with you."
+            tone="positive"
+            variant="default"
+            pending={busy}
+            onConfirm={() => setStatus(appointment._id, 'confirmed')}
+          />
           <ConfirmButton
             label="Decline"
             confirmLabel="Yes, decline"
@@ -70,14 +124,16 @@ const DoctorAppointments = () => {
 
     return (
       <div className="flex items-center gap-1.5">
-        <Button
-          variant="outline"
-          className="h-8 rounded-lg px-3 text-xs"
-          disabled={busy}
-          onClick={() => setStatus(appointment._id, 'completed')}
-        >
-          {busy ? 'Working...' : 'Mark done'}
-        </Button>
+        <ConfirmButton
+          label="Mark done"
+          confirmLabel="Yes, mark done"
+          pendingLabel="Working..."
+          title="Mark this appointment as done?"
+          description="It closes the appointment and moves it into your past list."
+          tone="positive"
+          pending={busy}
+          onConfirm={() => setStatus(appointment._id, 'completed')}
+        />
         <ConfirmButton
           label="Cancel"
           confirmLabel="Yes, cancel"
@@ -97,37 +153,37 @@ const DoctorAppointments = () => {
         subtitle={
           loading
             ? 'Loading...'
-            : pending.length > 0
-              ? `${pending.length} request${pending.length === 1 ? '' : 's'} waiting on you`
+            : needsResponse.length > 0
+              ? `${needsResponse.length} request${needsResponse.length === 1 ? '' : 's'} waiting on you`
               : 'Nothing waiting on you.'
         }
       />
 
-      {loading && (
-        <div className="grid gap-10">
-          <section>
-            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Confirmed</h2>
-            <CardGridSkeleton count={2} />
-          </section>
-          <section>
-            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Done</h2>
-            <RowListSkeleton count={3} />
-          </section>
-        </div>
-      )}
-
       <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />
 
+      {loading && (
+        <div className="grid gap-10">
+          <CardGridSkeleton count={2} />
+          <RowListSkeleton count={4} />
+        </div>
+      )}
+
       {!loading && !error && (
         <div className="grid gap-10">
-          {pending.length > 0 && (
-            <section>
-              <h2 className="mb-4 text-sm font-medium text-muted-foreground">
-                Needs your response
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {pending.map(appointment => (
+          <section>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">
+              Needs your response
+            </h2>
+
+            {needsResponse.length === 0 ? (
+              <EmptyState
+                title="Nothing waiting on you"
+                body="New booking requests land here for you to accept or decline."
+              />
+            ) : (
+              <div className="grid gap-4">
+                {needsResponse.map(appointment => (
                   <AppointmentCard
                     key={appointment._id}
                     appointment={appointment}
@@ -137,24 +193,42 @@ const DoctorAppointments = () => {
                   />
                 ))}
               </div>
-            </section>
-          )}
+            )}
+          </section>
 
           <section>
-            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Confirmed</h2>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">
+              Today&rsquo;s schedule
+            </h2>
 
-            {confirmed.length === 0 ? (
+            <Card className="gap-0 rounded-[14px] p-5">
+              <p className="mb-4 text-sm font-semibold">{formatDate(today)}</p>
+
+              {todaysSchedule.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  Nothing booked for today.
+                </p>
+              ) : (
+                <ul className="grid gap-2">
+                  {todaysSchedule.map(appointment => (
+                    <ScheduleRow key={appointment._id} appointment={appointment} />
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Upcoming</h2>
+
+            {upcomingLater.length === 0 ? (
               <EmptyState
-                title="No confirmed appointments"
-                body={
-                  pending.length > 0
-                    ? 'Confirm a request above and it will appear here.'
-                    : 'Patients can book you once your availability is set.'
-                }
+                title="Nothing booked beyond today"
+                body="Confirmed appointments for later dates will show up here."
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {confirmed.map(appointment => (
+              <div className="grid gap-4">
+                {upcomingLater.map(appointment => (
                   <AppointmentCard
                     key={appointment._id}
                     appointment={appointment}
@@ -166,13 +240,54 @@ const DoctorAppointments = () => {
             )}
           </section>
 
-          {settled.length > 0 && (
+          {past.length > 0 && (
             <section>
-              <h2 className="mb-4 text-sm font-medium text-muted-foreground">Done</h2>
-              <div className="grid gap-2">
-                {settled.map(appointment => (
-                  <AppointmentRow key={appointment._id} appointment={appointment} viewer="doctor" />
-                ))}
+              <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past</h2>
+              <div className="overflow-x-auto rounded-[14px] border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-28">Date</TableHead>
+                      <TableHead>Patient</TableHead>
+                      <TableHead className="w-28">Time</TableHead>
+                      <TableHead className="hidden sm:table-cell">Phone</TableHead>
+                      <TableHead className="w-36">Status</TableHead>
+                      <TableHead className="w-44 text-right">{''}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+
+                  <TableBody>
+                    {past.map(appointment => (
+                      <TableRow key={appointment._id}>
+                        <TableCell className="font-medium">
+                          {formatDateShort(appointment.date)}
+                        </TableCell>
+
+                        <TableCell className="max-w-[14rem] truncate">
+                          {appointment.patient?.name ?? 'Patient'}
+                        </TableCell>
+
+                        <TableCell className="text-muted-foreground">
+                          {formatTime(appointment.startTime)}
+                        </TableCell>
+
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
+                          {appointment.patient?.phone ?? '—'}
+                        </TableCell>
+
+                        <TableCell>
+                          <StatusBadge status={appointment.status} />
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          {appointment.status === 'confirmed' ? (
+                            <div className="flex justify-end">{actionsFor(appointment)}</div>
+                          ) : null}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             </section>
           )}

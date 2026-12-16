@@ -16,15 +16,19 @@ import { Button } from '@/components/ui/button';
 const ConfirmButton = ({
   label,
   confirmLabel = 'Yes, continue',
-  cancelLabel = 'Keep',
+  cancelLabel,
   pendingLabel = 'Working...',
   title = 'Are you sure?',
   description = 'This cannot be undone.',
   onConfirm,
   pending = false,
   variant = 'outline',
+  tone = 'destructive',
 }) => {
   const [open, setOpen] = useState(false);
+
+  const positive = tone === 'positive';
+  const backLabel = cancelLabel ?? (positive ? 'Not now' : 'Keep');
 
   const confirm = () => {
     setOpen(false);
@@ -47,15 +51,24 @@ const ConfirmButton = ({
         </AlertDialogHeader>
 
         <AlertDialogFooter>
-          <AlertDialogAction
-            variant="ghost"
-            className="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
-            onClick={confirm}
-          >
-            {confirmLabel}
-          </AlertDialogAction>
+          {positive ? (
+            <>
+              <AlertDialogCancel variant="outline">{backLabel}</AlertDialogCancel>
+              <AlertDialogAction onClick={confirm}>{confirmLabel}</AlertDialogAction>
+            </>
+          ) : (
+            <>
+              <AlertDialogAction
+                variant="ghost"
+                className="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+                onClick={confirm}
+              >
+                {confirmLabel}
+              </AlertDialogAction>
 
-          <AlertDialogCancel variant="default">{cancelLabel}</AlertDialogCancel>
+              <AlertDialogCancel variant="default">{backLabel}</AlertDialogCancel>
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
