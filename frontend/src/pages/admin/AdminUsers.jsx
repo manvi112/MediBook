@@ -18,11 +18,12 @@ const ROLE_STYLES = {
 
 const AdminUsers = () => {
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
 
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery({
-    ...adminUsersQuery(page),
+    ...adminUsersQuery(page, limit),
     placeholderData: previous => previous,
   });
 
@@ -112,6 +113,8 @@ const AdminUsers = () => {
                     <ConfirmButton
                       label="Deactivate"
                       confirmLabel="Yes, deactivate"
+                      title="Deactivate this account?"
+                      description="They will not be able to sign in. You can reactivate the account later."
                       pending={busy}
                       onConfirm={() => act(user._id, 'deactivate')}
                     />
@@ -123,7 +126,16 @@ const AdminUsers = () => {
         </div>
       )}
 
-      <Pagination pagination={data?.pagination} onChange={setPage} loading={loading} />
+      <Pagination
+        pagination={data?.pagination}
+        onChange={setPage}
+        pageSize={limit}
+        onPageSizeChange={(size) => {
+          setLimit(size);
+          setPage(1);
+        }}
+        loading={loading}
+      />
     </div>
   );
 };

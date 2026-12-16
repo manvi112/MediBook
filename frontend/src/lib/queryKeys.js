@@ -26,9 +26,9 @@ export const queryKeys = {
   },
 
   admin: {
-    users: (page) => ['admin', 'users', page],
+    users: (page, limit) => ['admin', 'users', page, limit],
     allUsers: ['admin', 'users'],
-    pendingDoctors: (page) => ['admin', 'doctors', 'pending', page],
+    pendingDoctors: (page, limit) => ['admin', 'doctors', 'pending', page, limit],
     allPendingDoctors: ['admin', 'doctors'],
   },
 };

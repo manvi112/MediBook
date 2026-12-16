@@ -59,6 +59,8 @@ const DoctorAppointments = () => {
           <ConfirmButton
             label="Decline"
             confirmLabel="Yes, decline"
+            title="Decline this appointment?"
+            description="The patient is notified and the slot is freed for someone else."
             pending={busy}
             onConfirm={() => setStatus(appointment._id, 'cancelled')}
           />
@@ -79,6 +81,8 @@ const DoctorAppointments = () => {
         <ConfirmButton
           label="Cancel"
           confirmLabel="Yes, cancel"
+          title="Cancel this appointment?"
+          description="The patient is notified and the slot is freed for someone else."
           pending={busy}
           onConfirm={() => setStatus(appointment._id, 'cancelled')}
         />

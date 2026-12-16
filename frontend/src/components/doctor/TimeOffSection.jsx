@@ -259,6 +259,8 @@ const TimeOffSection = ({ profile, onSaved }) => {
                       <ConfirmButton
                         label={appointment.status === 'pending' ? 'Decline' : 'Cancel'}
                         confirmLabel="Yes, tell them"
+                        title="Free up this slot?"
+                        description="The patient is notified that this appointment will not go ahead."
                         pending={busyId === appointment._id}
                         onConfirm={() => cancelAppointment(appointment._id)}
                       />

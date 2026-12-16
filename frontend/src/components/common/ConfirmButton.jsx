@@ -1,40 +1,64 @@
 import { useState } from 'react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+
 
 const ConfirmButton = ({
   label,
   confirmLabel = 'Yes, continue',
   cancelLabel = 'Keep',
   pendingLabel = 'Working...',
+  title = 'Are you sure?',
+  description = 'This cannot be undone.',
   onConfirm,
   pending = false,
   variant = 'outline',
-  confirmVariant = 'destructive',
 }) => {
-  const [armed, setArmed] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  if (!armed) {
-    return (
-      <Button variant={variant} className="h-8 rounded-lg px-3 text-xs" onClick={() => setArmed(true)}>
-        {label}
-      </Button>
-    );
-  }
+  const confirm = () => {
+    setOpen(false);
+    onConfirm();
+  };
 
   return (
-    <div className="flex items-center gap-1.5">
-      <Button
-        variant={confirmVariant}
-        className="h-8 rounded-lg px-3 text-xs"
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        render={<Button variant={variant} className="h-8 rounded-lg px-3 text-xs" />}
         disabled={pending}
-        onClick={onConfirm}
       >
-        {pending ? pendingLabel : confirmLabel}
-      </Button>
-      <Button variant="ghost" className="h-8 rounded-lg px-3 text-xs" onClick={() => setArmed(false)}>
-        {cancelLabel}
-      </Button>
-    </div>
+        {pending ? pendingLabel : label}
+      </AlertDialogTrigger>
+
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <AlertDialogFooter>
+          <AlertDialogAction
+            variant="ghost"
+            className="bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive"
+            onClick={confirm}
+          >
+            {confirmLabel}
+          </AlertDialogAction>
+
+          <AlertDialogCancel variant="default">{cancelLabel}</AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 };
 

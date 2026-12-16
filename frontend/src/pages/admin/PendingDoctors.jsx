@@ -14,10 +14,11 @@ import { formatDate } from '@/utils/date';
 
 const PendingDoctors = () => {
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery({
-    ...adminPendingDoctorsQuery(page),
+    ...adminPendingDoctorsQuery(page, limit),
     placeholderData: previous => previous,
   });
 
@@ -131,6 +132,8 @@ const PendingDoctors = () => {
                   <ConfirmButton
                     label="Reject"
                     confirmLabel="Yes, delete"
+                    title="Reject this application?"
+                    description="The application and its uploaded certificates are removed. They would have to sign up again."
                     pending={busy}
                     onConfirm={() => act(doctor._id, 'reject')}
                   />
@@ -148,7 +151,16 @@ const PendingDoctors = () => {
         </div>
       )}
 
-      <Pagination pagination={data?.pagination} onChange={setPage} loading={loading} />
+      <Pagination
+        pagination={data?.pagination}
+        onChange={setPage}
+        pageSize={limit}
+        onPageSizeChange={(size) => {
+          setLimit(size);
+          setPage(1);
+        }}
+        loading={loading}
+      />
     </div>
   );
 };

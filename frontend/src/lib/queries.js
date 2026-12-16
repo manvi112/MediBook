@@ -54,12 +54,12 @@ export const notificationsListQuery = {
   queryFn: () => notificationsApi.list({ limit: 50 }),
 };
 
-export const adminUsersQuery = (page) => ({
-  queryKey: queryKeys.admin.users(page),
-  queryFn: () => adminApi.listUsers({ page, limit: 20 }),
+export const adminUsersQuery = (page, limit = 20) => ({
+  queryKey: queryKeys.admin.users(page, limit),
+  queryFn: () => adminApi.listUsers({ page, limit }),
 });
 
-export const adminPendingDoctorsQuery = (page) => ({
-  queryKey: queryKeys.admin.pendingDoctors(page),
-  queryFn: () => adminApi.pendingDoctors({ page, limit: 20 }),
+export const adminPendingDoctorsQuery = (page, limit = 20) => ({
+  queryKey: queryKeys.admin.pendingDoctors(page, limit),
+  queryFn: () => adminApi.pendingDoctors({ page, limit }),
 });

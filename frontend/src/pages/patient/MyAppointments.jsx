@@ -1,18 +1,42 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { CalendarDays, History, Hourglass } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import AppointmentCard from '@/components/common/AppointmentCard';
-import AppointmentRow from '@/components/common/AppointmentRow';
 import ConfirmButton from '@/components/common/ConfirmButton';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
+import Pagination from '@/components/common/Pagination';
+import StatusBadge from '@/components/common/StatusBadge';
 import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { patientAppointmentsQuery } from '@/lib/queries';
-import { formatDate, isUpcoming, relativeDay } from '@/utils/date';
+import { formatDate, formatDateShort, formatTime, isUpcoming, relativeDay } from '@/utils/date';
+
+const StatTile = ({ icon: Icon, value, label, loading }) => (
+  <div className="flex items-center gap-4 rounded-[14px] border border-border bg-card p-4">
+    <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-primary/10">
+      <Icon className="size-5 text-primary" aria-hidden="true" />
+    </span>
+
+    <div className="min-w-0">
+      {/* a dash while loading, because 0 is itself a real answer */}
+      <p className="text-xl font-semibold leading-tight">{loading ? '—' : value}</p>
+      <p className="truncate text-sm text-muted-foreground">{label}</p>
+    </div>
+  </div>
+);
 
 const MyAppointments = () => {
   const queryClient = useQueryClient();
@@ -21,13 +45,30 @@ const MyAppointments = () => {
 
   const [cancellingId, setCancellingId] = useState(null);
   const [cancelError, setCancelError] = useState('');
+  const [pastPage, setPastPage] = useState(1);
+  const [pastPerPage, setPastPerPage] = useState(10);
 
   const appointments = data?.appointments ?? [];
   const upcoming = appointments
     .filter(isUpcoming)
     .sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 
-  const past = appointments.filter(a => !isUpcoming(a));
+  // newest first: the most recent visit is the one worth seeing at the top
+  const past = appointments
+    .filter(a => !isUpcoming(a))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.startTime.localeCompare(a.startTime));
+
+  // pending means the doctor has not accepted it yet, which is the one thing
+  // here a patient may still need to chase
+  const awaiting = upcoming.filter(a => a.status === 'pending').length;
+
+
+  const pastTotalPages = Math.max(1, Math.ceil(past.length / pastPerPage));
+  const currentPastPage = Math.min(pastPage, pastTotalPages);
+  const pastRows = past.slice(
+    (currentPastPage - 1) * pastPerPage,
+    currentPastPage * pastPerPage,
+  );
 
   const cancel = async (id) => {
     setCancellingId(id);
@@ -58,11 +99,30 @@ const MyAppointments = () => {
         }
       />
 
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <StatTile
+          icon={CalendarDays}
+          value={upcoming.length}
+          label={upcoming.length === 1 ? 'Upcoming appointment' : 'Upcoming appointments'}
+          loading={loading}
+        />
+        <StatTile
+          icon={Hourglass}
+          value={awaiting}
+          label="Awaiting confirmation"
+          loading={loading}
+        />
+        <StatTile icon={History} value={past.length} label="Past appointments" loading={loading} />
+      </div>
+
+      <ErrorBanner message={!loading ? error?.message : ''} />
+      <ErrorBanner message={cancelError} className="mb-4" />
+
       {loading && (
         <div className="grid gap-10">
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted-foreground">Upcoming</h2>
-            <RowListSkeleton count={1} />
+            <RowListSkeleton count={2} />
           </section>
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past</h2>
@@ -70,9 +130,6 @@ const MyAppointments = () => {
           </section>
         </div>
       )}
-
-      <ErrorBanner message={!loading ? error?.message : ''} />
-      <ErrorBanner message={cancelError} className="mb-4" />
 
       {!loading && !error && (
         <div className="grid gap-10">
@@ -94,7 +151,7 @@ const MyAppointments = () => {
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4">
                 {upcoming.map((appointment, index) => (
                   <AppointmentCard
                     key={appointment._id}
@@ -106,6 +163,8 @@ const MyAppointments = () => {
                         label="Cancel"
                         confirmLabel="Yes, cancel"
                         pendingLabel="Cancelling..."
+                        title="Cancel this appointment?"
+                        description="The doctor is told, and the slot goes back up for anyone else to book. You can book again, but this time may be gone."
                         pending={cancellingId === appointment._id}
                         onConfirm={() => cancel(appointment._id)}
                       />
@@ -116,16 +175,77 @@ const MyAppointments = () => {
             )}
           </section>
 
-          {past.length > 0 && (
-            <section>
-              <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past</h2>
-              <div className="grid gap-2">
-                {past.map(appointment => (
-                  <AppointmentRow key={appointment._id} appointment={appointment} viewer="patient" />
-                ))}
+          <section>
+            <h2 className="mb-4 text-sm font-medium text-muted-foreground">Past</h2>
+
+            {past.length === 0 ? (
+              <p className="rounded-[14px] border border-dashed border-border bg-card px-5 py-10 text-center text-sm text-muted-foreground">
+                Appointments you have already had will be listed here.
+              </p>
+            ) : (
+              <div className="overflow-x-auto rounded-[14px] border border-border bg-card">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-28">Date</TableHead>
+                      <TableHead>Doctor</TableHead>
+                      <TableHead className="hidden sm:table-cell">Specialization</TableHead>
+                      <TableHead className="w-28">Time</TableHead>
+                      <TableHead className="hidden w-20 text-right md:table-cell">Fee</TableHead>
+                      <TableHead className="w-28 text-right">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+
+                  <TableBody>
+                    {pastRows.map(appointment => (
+                      <TableRow key={appointment._id}>
+                        <TableCell className="font-medium">
+                          {formatDateShort(appointment.date)}
+                        </TableCell>
+
+                        <TableCell className="max-w-[12rem] truncate">
+                          {appointment.doctor?.name ?? 'Doctor'}
+                        </TableCell>
+
+                        <TableCell className="hidden text-muted-foreground sm:table-cell">
+                          {appointment.doctorSnapshot?.specialization ?? '—'}
+                        </TableCell>
+
+                        <TableCell className="text-muted-foreground">
+                          {formatTime(appointment.startTime)}
+                        </TableCell>
+
+                        <TableCell className="hidden text-right text-muted-foreground md:table-cell">
+                          {typeof appointment.doctorSnapshot?.consultationFee === 'number'
+                            ? `₹${appointment.doctorSnapshot.consultationFee}`
+                            : '—'}
+                        </TableCell>
+
+                        <TableCell className="text-right">
+                          <StatusBadge status={appointment.status} />
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
-            </section>
-          )}
+            )}
+
+            {/* renders nothing while everything fits on one page */}
+            <Pagination
+              pagination={{
+                page: currentPastPage,
+                totalPages: pastTotalPages,
+                total: past.length,
+              }}
+              onChange={setPastPage}
+              pageSize={pastPerPage}
+              onPageSizeChange={(size) => {
+                setPastPerPage(size);
+                setPastPage(1);
+              }}
+            />
+          </section>
         </div>
       )}
     </div>
