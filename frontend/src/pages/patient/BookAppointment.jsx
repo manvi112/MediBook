@@ -1,19 +1,59 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  BriefcaseMedical,
+  CalendarDays,
+  ChevronLeft,
+  GraduationCap,
+  MapPin,
+} from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 import EmptyState from '@/components/common/EmptyState';
+import ErrorBanner from '@/components/common/ErrorBanner';
 import Spinner from '@/components/common/Spinner';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
-import { addDays, dateParts, formatDate, formatTime, relativeDay, todayIso } from '@/utils/date';
+import {
+  addDays,
+  dateFromIso,
+  formatDate,
+  formatTime,
+  isoFromDate,
+  relativeDay,
+  todayIso,
+} from '@/utils/date';
 
 const MAX_DAYS_AHEAD = 30;
+
+const partOfDay = (time) => {
+  const hour = Number(time.slice(0, 2));
+  if (hour < 12) return 'Morning';
+  if (hour < 17) return 'Afternoon';
+  return 'Evening';
+};
+
+const InfoRow = ({ icon: Icon, label, children }) => (
+  <div className="flex gap-3">
+    <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <div className="min-w-0">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">{label}</p>
+      <div className="mt-0.5 text-sm">{children}</div>
+    </div>
+  </div>
+);
 
 const BookAppointment = () => {
   const { doctorId } = useParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [date, setDate] = useState(todayIso());
   const [slot, setSlot] = useState('');
@@ -21,12 +61,11 @@ const BookAppointment = () => {
   const [booking, setBooking] = useState(false);
   const [bookError, setBookError] = useState('');
 
-  const queryClient = useQueryClient();
-
   const doctorQuery = useQuery({
     queryKey: queryKeys.doctors.byId(doctorId),
     queryFn: () => doctorsApi.getById(doctorId),
   });
+
 
   const slotsQuery = useQuery({
     queryKey: queryKeys.doctors.slots(doctorId, date),
@@ -37,13 +76,29 @@ const BookAppointment = () => {
   const doctor = doctorQuery.data?.doctor;
   const slots = slotsQuery.data?.availableSlots ?? [];
 
-  const days = Array.from({ length: 7 }, (_, index) => addDays(todayIso(), index));
-
   const pickDate = (value) => {
-    setDate(value);
+    if (!value) return;
+    setDate(isoFromDate(value));
     setSlot('');
     setBookError('');
   };
+  const unavailable = (day) => {
+    const iso = isoFromDate(day);
+    if (iso < todayIso() || iso > addDays(todayIso(), MAX_DAYS_AHEAD)) return true;
+
+    const weekday = day.toLocaleDateString('en-US', { weekday: 'long' });
+    const works = (doctor?.weeklyAvailability ?? []).some(shift => shift.day === weekday);
+    if (!works) return true;
+
+    return (doctor?.timeOff ?? []).some(
+      period =>
+        period.allDay !== false &&
+        iso >= String(period.startDate).slice(0, 10) &&
+        iso <= String(period.endDate).slice(0, 10),
+    );
+  };
+
+  const available = (day) => !unavailable(day);
 
   const book = async () => {
     setBooking(true);
@@ -56,6 +111,7 @@ const BookAppointment = () => {
         startTime: slot,
         ...(reason.trim() && { reason: reason.trim() }),
       });
+
       await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.doctors.slots(doctorId, date) });
 
@@ -81,9 +137,16 @@ const BookAppointment = () => {
     return (
       <EmptyState
         title="Doctor not found"
-        body={doctorQuery.error?.message || 'This doctor may no longer be accepting appointments.'}
+        body={
+          doctorQuery.error?.message || 'This doctor may no longer be accepting appointments.'
+        }
         action={
-          <Button nativeButton={false} variant="outline" className="rounded-lg" render={<Link to="/patient/doctors" />}>
+          <Button
+            nativeButton={false}
+            variant="outline"
+            className="rounded-lg"
+            render={<Link to="/patient/doctors" />}
+          >
             Back to search
           </Button>
         }
@@ -91,169 +154,220 @@ const BookAppointment = () => {
     );
   }
 
-  const credentials = [
-    doctor.qualification,
-    typeof doctor.experienceYears === 'number' && `${doctor.experienceYears} yrs exp`,
-    typeof doctor.consultationFee === 'number' && `₹${doctor.consultationFee} / visit`,
-  ].filter(Boolean);
+  const name = doctor.user?.name ?? 'Doctor';
+  const groups = ['Morning', 'Afternoon', 'Evening']
+    .map(part => [part, slots.filter(time => partOfDay(time) === part)])
+    .filter(([, times]) => times.length > 0);
+
+  const weekday = dateFromIso(date).toLocaleDateString('en-US', { weekday: 'long' });
+  const slotMinutes = slot
+    ? (doctor.weeklyAvailability ?? []).find(
+        shift => shift.day === weekday && slot >= shift.startTime && slot < shift.endTime,
+      )?.slotDurationMinutes ?? null
+    : null;
 
   return (
     <div>
       <Link
         to="/patient/doctors"
-        className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
       >
-        &larr; Back to doctors
+        <ChevronLeft className="size-4" aria-hidden="true" />
+        Back to doctors
       </Link>
 
-      <header className="mt-4 mb-8">
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">{doctor.user?.name}</h1>
-        <p className="mt-1 text-sm text-primary">{doctor.specialization}</p>
-        {credentials.length > 0 && (
-          <p className="mt-2 text-sm text-muted-foreground">{credentials.join(' · ')}</p>
-        )}
-        {(doctor.clinicAddress || doctor.city) && (
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {doctor.clinicAddress || doctor.city}
-          </p>
-        )}
-        {doctor.bio && (
-          <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            {doctor.bio}
-          </p>
-        )}
-      </header>
+      <h1 className="mt-4 mb-6 text-2xl font-semibold tracking-[-0.02em]">
+        Select an appointment time
+      </h1>
 
-      {/* step 1 - the day */}
-      <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold">Pick a day</h2>
-
-        <div className="flex flex-wrap gap-2">
-          {days.map((day) => {
-            const { weekday, day: dayNumber, month } = dateParts(day);
-            const selected = day === date;
-
-            return (
-              <button
-                key={day}
-                type="button"
-                onClick={() => pickDate(day)}
-                className={`w-16 rounded-lg border px-2 py-2.5 text-center transition-colors ${
-                  selected
-                    ? 'border-primary bg-primary/20 font-semibold'
-                    : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                <span className="block text-xs text-muted-foreground">{weekday}</span>
-                <span className="block text-base leading-tight">{dayNumber}</span>
-                <span className="block text-xs text-muted-foreground">{month}</span>
-              </button>
-            );
-          })}
-
-          <label className="flex flex-col justify-center gap-1 text-xs text-muted-foreground">
-            Other date
-            <input
-              type="date"
-              value={date}
-              min={todayIso()}
-              max={addDays(todayIso(), MAX_DAYS_AHEAD)}
-              onChange={(event) => pickDate(event.target.value)}
-              className="h-9 rounded-lg border border-input bg-background px-3 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_22rem]">
+        <Card className="grid gap-6 rounded-[14px] p-6 md:grid-cols-[18rem_1fr]">
+          <div>
+            <Calendar
+              mode="single"
+              selected={dateFromIso(date)}
+              onSelect={pickDate}
+              disabled={unavailable}
+              modifiers={{ available }}
+              modifiersClassNames={{ available: 'bg-primary/10' }}
+              startMonth={dateFromIso(todayIso())}
+              endMonth={dateFromIso(addDays(todayIso(), MAX_DAYS_AHEAD))}
+              showOutsideDays={false}
+              className="w-full bg-transparent p-0 [--cell-radius:9px] [--cell-size:2.125rem]"
+              classNames={{
+                today: 'font-semibold',
+                disabled: 'text-muted-foreground/40',
+                weekdays: 'flex gap-1',
+                week: 'mt-1 flex w-full gap-1',
+              }}
             />
-          </label>
-        </div>
-      </section>
-
-      {/* step 2 - the slot */}
-      <section className="mb-8">
-        <h2 className="mb-1 text-sm font-semibold">Pick a time</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          {formatDate(date)} &middot; {relativeDay(date)}
-        </p>
-
-        {slotsQuery.isLoading && (
-          <div className="py-10">
-            <Spinner label="Checking availability" />
+            <div className="mt-4 flex items-center gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <span className="size-3.5 rounded-[4px] bg-primary/10" aria-hidden="true" />
+                Open
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-3.5 rounded-[4px] bg-primary" aria-hidden="true" />
+                Selected
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="size-3.5 rounded-[4px] border border-border" aria-hidden="true" />
+                Closed
+              </span>
+            </div>
           </div>
-        )}
 
-        {!slotsQuery.isLoading && slotsQuery.error && (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-5 py-4 text-sm text-destructive">
-            {slotsQuery.error.message}
-          </div>
-        )}
+          <div className="md:border-l md:border-border md:pl-6">
+            <p className="font-semibold">{formatDate(date)}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">
+              {relativeDay(date)}
+              {slotMinutes ? ` · ${slotMinutes} min` : ''}
+            </p>
 
-        {!slotsQuery.isLoading && !slotsQuery.error && slots.length === 0 && (
-          <EmptyState
-            title="No slots on this day"
-            body="The doctor either does not consult on this day, or is fully booked. Try another date."
-          />
-        )}
+            <Separator className="my-4" />
 
-        {!slotsQuery.isLoading && !slotsQuery.error && slots.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
-            {slots.map((time) => (
-              <button
-                key={time}
-                type="button"
-                onClick={() => setSlot(time)}
-                className={`rounded-lg border px-2 py-2.5 text-sm transition-colors ${
-                  slot === time
-                    ? 'border-primary bg-primary/20 font-semibold'
-                    : 'border-border bg-card hover:bg-muted'
-                }`}
-              >
-                {formatTime(time)}
-              </button>
+            {slotsQuery.isLoading && (
+              <div className="py-10">
+                <Spinner label="Checking availability" />
+              </div>
+            )}
+
+            <ErrorBanner message={!slotsQuery.isLoading ? slotsQuery.error?.message : ''} />
+
+            {!slotsQuery.isLoading && !slotsQuery.error && slots.length === 0 && (
+              <p className="py-8 text-sm text-muted-foreground">
+                Nothing free on this day. Pick another date from the calendar.
+              </p>
+            )}
+
+            {groups.map(([part, times]) => (
+              <div key={part} className="mb-5 last:mb-0">
+                <p className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
+                  {part}
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {times.map(time => (
+                    <Button
+                      key={time}
+                      variant={slot === time ? 'default' : 'outline'}
+                      className="h-10 rounded-[8px] text-sm"
+                      onClick={() => setSlot(time)}
+                    >
+                      {formatTime(time)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
-        )}
-      </section>
+        </Card>
 
-      {/* step 3 - confirm */}
-      <section className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-1 text-sm font-semibold">Reason for the visit</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Optional, but it helps the doctor prepare.
-        </p>
+        <Card className="gap-0 rounded-[14px] p-6 lg:sticky lg:top-24">
+          <h2 className="font-semibold">Booking summary</h2>
 
-        <textarea
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
-          rows={3}
-          maxLength={500}
-          placeholder="Symptoms, or what you would like to discuss"
-          className="w-full resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-        />
+          <Separator className="my-4" />
 
-        {bookError && (
-          <p className="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {bookError}
-          </p>
-        )}
+          <div className="flex items-center gap-3">
+            <Avatar className="size-12">
+              <AvatarFallback className="bg-accent font-semibold text-accent-foreground">
+                {name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{name}</p>
+              {doctor.specialization && (
+                <Badge variant="outline" className="mt-1">
+                  {doctor.specialization}
+                </Badge>
+              )}
+            </div>
+          </div>
 
-        <div className="mt-4 flex items-center justify-between gap-4">
-          <p className="text-sm text-muted-foreground">
-            {slot ? (
-              <>
-                {formatDate(date)} at{' '}
-                <span className="font-medium text-foreground">{formatTime(slot)}</span>
-              </>
-            ) : (
-              'Pick a time above to continue.'
+          {doctor.bio && (
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{doctor.bio}</p>
+          )}
+
+          <Separator className="my-5" />
+
+          <div className="grid gap-4">
+            <InfoRow icon={CalendarDays} label="Date and time">
+              {slot ? (
+                <>
+                  <p className="font-medium">{formatDate(date)}</p>
+                  <p className="text-muted-foreground">
+                    {formatTime(slot)}
+                    {slotMinutes ? ` \u00B7 ${slotMinutes} min` : ''}
+                  </p>
+                </>
+              ) : (
+                <p className="text-muted-foreground">Pick a time to continue</p>
+              )}
+            </InfoRow>
+
+            {(doctor.clinicAddress || doctor.city) && (
+              <InfoRow icon={MapPin} label="Where">
+                {doctor.clinicAddress || doctor.city}
+              </InfoRow>
             )}
-          </p>
+
+            {doctor.qualification && (
+              <InfoRow icon={GraduationCap} label="Qualification">
+                {doctor.qualification}
+              </InfoRow>
+            )}
+
+            {typeof doctor.experienceYears === 'number' && (
+              <InfoRow icon={BriefcaseMedical} label="Experience">
+                {doctor.experienceYears} {doctor.experienceYears === 1 ? 'year' : 'years'}
+              </InfoRow>
+            )}
+          </div>
+
+          {typeof doctor.consultationFee === 'number' && (
+            <div className="mt-5 flex items-center justify-between rounded-[10px] bg-muted/60 px-4 py-3">
+              <span className="text-sm text-muted-foreground">Consultation fee</span>
+              <span className="font-semibold">
+                {'₹'}
+                {doctor.consultationFee}
+              </span>
+            </div>
+          )}
+
+          <div className="mt-5">
+            <label htmlFor="reason" className="mb-1.5 block text-sm font-medium">
+              Reason for the visit
+            </label>
+            <Textarea
+              id="reason"
+              value={reason}
+              onChange={event => setReason(event.target.value)}
+              rows={3}
+              maxLength={500}
+              placeholder="Optional - it helps the doctor prepare"
+              className="rounded-[8px]"
+            />
+          </div>
+
+          <ErrorBanner message={bookError} className="mt-4" />
 
           <Button
-            className="h-11 rounded-lg px-6"
+            className="mt-5 h-11 w-full rounded-[8px]"
             disabled={!slot || booking}
             onClick={book}
           >
             {booking ? 'Booking...' : 'Confirm booking'}
           </Button>
-        </div>
-      </section>
+
+          <Button
+            nativeButton={false}
+            variant="ghost"
+            className="mt-1 h-10 w-full rounded-[8px] text-sm"
+            render={<Link to="/patient/doctors" />}
+          >
+            Cancel
+          </Button>
+        </Card>
+      </div>
     </div>
   );
 };
