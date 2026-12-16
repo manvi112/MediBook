@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import NotificationDrawer from '@/components/layout/NotificationDrawer';
 import { useQuery } from '@tanstack/react-query';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import NotificationDrawer from '@/components/layout/NotificationDrawer';
 import { notificationsUnreadQuery } from '@/lib/queries';
-
 
 const NotificationsPanel = ({ children }) => {
   const { data } = useQuery(notificationsUnreadQuery);
@@ -11,14 +12,15 @@ const NotificationsPanel = ({ children }) => {
   const unread = data?.unreadCount ?? 0;
 
   const trigger = (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      className="relative h-9 w-9 rounded-lg p-0"
       onClick={() => setOpen(true)}
       aria-haspopup="dialog"
       aria-expanded={open}
-      className="flex w-full items-center gap-3 rounded-xl border border-border px-3.5 py-3 text-left text-sm transition-colors hover:bg-muted"
+      aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
     >
-      <svg viewBox="0 0 20 20" className="size-4 shrink-0" fill="none" aria-hidden="true">
+      <svg viewBox="0 0 20 20" className="size-[18px]" fill="none" aria-hidden="true">
         <path
           d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1.5 4-1.5 4.5h12c0-.5-1.5-1.5-1.5-4.5A4.5 4.5 0 0 0 10 3Z"
           stroke="currentColor"
@@ -33,15 +35,13 @@ const NotificationsPanel = ({ children }) => {
         />
       </svg>
 
-      <span className="flex-1">Notifications</span>
-
       {/* only rendered when there is actually something unread */}
       {unread > 0 && (
-        <span className="flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary-foreground">
+        <Badge className="absolute -right-0.5 -top-0.5 h-4 min-w-4 justify-center rounded-full px-1 text-[10px] leading-none">
           {unread > 9 ? '9+' : unread}
-        </span>
+        </Badge>
       )}
-    </button>
+    </Button>
   );
 
   return (

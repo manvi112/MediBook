@@ -27,7 +27,7 @@ const DoctorApp = () => {
       {(trigger) => (
         <DashboardShell
           navItems={navItems}
-          sidebarFooter={trigger}
+          headerAction={trigger}
           profileTo="/doctor/profile"
           profilePrefetch={prefetch(myDoctorProfileQuery)}
         />

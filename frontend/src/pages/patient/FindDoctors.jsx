@@ -1,21 +1,21 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import DoctorCard from '@/components/common/DoctorCard';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import { CardGridSkeleton } from '@/components/common/ListSkeletons';
-import { inputClass } from '@/components/common/Field';
-import { useQuery } from '@tanstack/react-query';
 import { doctorListQuery } from '@/lib/queries';
 import { useDebounced } from '@/hooks/useDebounced';
 
 const EMPTY = { name: '', specialization: '', city: '' };
 
-
 const FindDoctors = () => {
   const [form, setForm] = useState(EMPTY);
-
 
   const name = useDebounced(form.name);
   const specialization = useDebounced(form.specialization);
@@ -30,6 +30,7 @@ const FindDoctors = () => {
 
   const doctors = data?.doctors ?? [];
   const isFiltered = Boolean(name || specialization || city);
+  const hasInput = Boolean(form.name || form.specialization || form.city);
 
   const change = (event) =>
     setForm(current => ({ ...current, [event.target.name]: event.target.value }));
@@ -46,45 +47,57 @@ const FindDoctors = () => {
                 isFiltered ? 'matched' : 'available'
               }`
         }
-        action={
-          (form.name || form.specialization || form.city) && (
-            <Button
-              variant="ghost"
-              className="h-9 rounded-lg px-3 text-sm"
-              onClick={() => setForm(EMPTY)}
-            >
-              Clear
-            </Button>
-          )
-        }
       />
 
-      <div className="mb-8 grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
-        <input
-          name="name"
-          value={form.name}
-          onChange={change}
-          placeholder="Doctor name"
-          aria-label="Doctor name"
-          className={inputClass}
-        />
-        <input
-          name="specialization"
-          value={form.specialization}
-          onChange={change}
-          placeholder="Specialization"
-          aria-label="Specialization"
-          className={inputClass}
-        />
-        <input
-          name="city"
-          value={form.city}
-          onChange={change}
-          placeholder="City"
-          aria-label="City"
-          className={inputClass}
-        />
-      </div>
+      <Card className="mb-8 flex-row flex-wrap items-end gap-4 rounded-[14px] p-4">
+        <label className="w-full sm:w-44">
+          <span className="mb-1.5 block text-sm font-semibold">Specialization</span>
+          <Input
+            name="specialization"
+            value={form.specialization}
+            onChange={change}
+            placeholder="Cardiology"
+            className="h-10 rounded-[8px]"
+          />
+        </label>
+
+        <label className="w-full sm:w-44">
+          <span className="mb-1.5 block text-sm font-semibold">City</span>
+          <Input
+            name="city"
+            value={form.city}
+            onChange={change}
+            placeholder="Ahmedabad"
+            className="h-10 rounded-[8px]"
+          />
+        </label>
+
+        <label className="relative w-full sm:w-60">
+          <span className="mb-1.5 block text-sm font-semibold">Doctor name</span>
+          <Search
+            className="pointer-events-none absolute bottom-3 left-3 size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Input
+            name="name"
+            value={form.name}
+            onChange={change}
+            placeholder="Search here..."
+            className="h-10 rounded-[8px] pl-9"
+          />
+        </label>
+
+        {/* only offered once there is something to clear */}
+        {hasInput && (
+          <Button
+            variant="ghost"
+            className="h-10 rounded-[8px] px-4 text-sm sm:ml-auto"
+            onClick={() => setForm(EMPTY)}
+          >
+            Clear
+          </Button>
+        )}
+      </Card>
 
       {loading && <CardGridSkeleton count={6} columns="sm:grid-cols-2 xl:grid-cols-3" />}
 
@@ -95,15 +108,8 @@ const FindDoctors = () => {
           title={isFiltered ? 'No doctors matched' : 'No doctors yet'}
           body={
             isFiltered
-              ? 'Try a different spelling, or search on just one field - partial words work.'
+              ? 'No doctor matches all of these filters.'
               : 'Doctors appear here once an admin has approved their registration.'
-          }
-          action={
-            isFiltered && (
-              <Button variant="outline" className="rounded-lg" onClick={() => setForm(EMPTY)}>
-                Clear search
-              </Button>
-            )
           }
         />
       )}

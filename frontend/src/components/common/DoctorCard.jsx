@@ -1,69 +1,92 @@
 import { Link } from 'react-router-dom';
+import { BriefcaseMedical, GraduationCap, MapPin } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 
+
+const Stat = ({ icon: Icon, value, label }) => (
+  <div className="min-w-0 px-2 py-3 text-center">
+    <Icon className="mx-auto mb-1.5 size-4 text-muted-foreground" aria-hidden="true" />
+    <p className="truncate text-sm font-semibold">{value}</p>
+    <p className="mt-0.5 truncate text-xs text-muted-foreground">{label}</p>
+  </div>
+);
 
 const DoctorCard = ({ doctor }) => {
   const userId = doctor.user?._id;
-
-  const credentials = [
-    doctor.qualification,
-    typeof doctor.experienceYears === 'number' && `${doctor.experienceYears} yrs exp`,
-  ].filter(Boolean);
+  const name = doctor.user?.name ?? 'Doctor';
 
   return (
-    <article className="flex flex-col rounded-xl border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{doctor.user?.name ?? 'Doctor'}</p>
-          <p className="truncate text-sm text-primary">{doctor.specialization}</p>
-        </div>
+    <Card className="flex flex-col gap-0 overflow-hidden rounded-[14px] p-0">
+      <div className="relative h-20 bg-gradient-to-br from-primary/40 via-accent to-primary/15">
+        {doctor.specialization && (
+          <Badge className="absolute right-3 top-3 bg-card text-card-foreground shadow-sm">
+            {doctor.specialization}
+          </Badge>
+        )}
 
         {!doctor.isOnline && (
-          <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">
+          <Badge variant="secondary" className="absolute left-3 top-3">
             Not booking
-          </span>
+          </Badge>
         )}
       </div>
 
-      {credentials.length > 0 && (
-        <p className="mt-3 text-sm text-muted-foreground">{credentials.join(' · ')}</p>
-      )}
+      <div className="flex flex-1 flex-col px-6 pb-6">
+        <Avatar className="-mt-9 size-16 ring-4 ring-card">
+          <AvatarFallback className="bg-accent text-lg font-semibold text-accent-foreground">
+            {name.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
 
-      {(doctor.clinicAddress || doctor.city) && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {doctor.clinicAddress || doctor.city}
-        </p>
-      )}
+        <p className="mt-3 truncate text-lg font-semibold">{name}</p>
 
-      {doctor.bio && (
-        <p className="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-          {doctor.bio}
-        </p>
-      )}
+        {doctor.bio && (
+          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+            {doctor.bio}
+          </p>
+        )}
 
-      <div className="mt-auto flex items-center justify-between gap-3 pt-5">
-        <p className="text-sm font-medium">
-          {typeof doctor.consultationFee === 'number' ? (
-            <>
-              {'₹'}
-              {doctor.consultationFee}
-              <span className="font-normal text-muted-foreground"> / visit</span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">Fee on request</span>
-          )}
-        </p>
+        <div className="mt-auto">
+          <div className="mt-5 grid grid-cols-3 divide-x divide-border rounded-[10px] border border-border bg-muted/40">
+            <Stat
+              icon={BriefcaseMedical}
+              value={
+                typeof doctor.experienceYears === 'number' ? `${doctor.experienceYears}` : '--'
+              }
+              label={doctor.experienceYears === 1 ? 'year' : 'years'}
+            />
+            <Stat icon={GraduationCap} value={doctor.qualification || '--'} label="qualified" />
+            <Stat icon={MapPin} value={doctor.city || '--'} label="city" />
+          </div>
 
-        <Button
-          nativeButton={false}
-          className="h-9 rounded-lg px-4 text-sm"
-          disabled={!doctor.isOnline}
-          render={<Link to={doctor.isOnline ? `/patient/doctors/${userId}` : '#'} />}
-        >
-          Book
-        </Button>
+          <div className="mt-5 flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">
+              {typeof doctor.consultationFee === 'number' ? (
+                <>
+                  {'₹'}
+                  {doctor.consultationFee}
+                  <span className="font-normal text-muted-foreground"> / visit</span>
+                </>
+              ) : (
+                <span className="font-normal text-muted-foreground">Fee on request</span>
+              )}
+            </p>
+
+            <Button
+              nativeButton={false}
+              className="h-9 rounded-lg px-4 text-sm"
+              disabled={!doctor.isOnline}
+              render={<Link to={doctor.isOnline ? `/patient/doctors/${userId}` : '#'} />}
+            >
+              Book consultation
+            </Button>
+          </div>
+        </div>
       </div>
-    </article>
+    </Card>
   );
 };
 
