@@ -1,7 +1,7 @@
 import MongoStore from 'connect-mongo'
 import mongoose from 'mongoose'
 
-const isProduction = process.env.NODE_ENV === 'production';
+const secureCookie = process.env.COOKIE_SECURE === 'true';
 
 function getSessionConfig() {
   return {
@@ -12,8 +12,8 @@ function getSessionConfig() {
     store: MongoStore.create({ client: mongoose.connection.getClient() }),
     cookie: {
       httpOnly: true,
-      secure: isProduction,
-      sameSite: isProduction ? 'none' : 'lax',
+      secure: secureCookie,
+      sameSite: 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
   };

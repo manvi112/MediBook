@@ -17,7 +17,7 @@ const seedAdmin = async () => {
     const hashedPassword = await bcrypt.hash(process.env.ADMIN_PASSWORD, salt);
 
     await userModel.create({
-      name: 'Manvi Patel',
+      name: process.env.ADMIN_NAME?.trim() || 'Admin',
       email: process.env.ADMIN_EMAIL,
       password: hashedPassword,
       role: 'admin',
@@ -25,7 +25,6 @@ const seedAdmin = async () => {
     });
 
     console.log('Admin created successfully');
-    console.log('Delete this script before production');
     process.exit(0);
 
   } catch (error) {
