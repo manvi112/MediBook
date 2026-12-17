@@ -9,6 +9,10 @@ const patientProfileSchema = new mongoose.Schema(
       unique: true,
     },
     age: { type: Number },
+    gender: {
+      type: String,
+      enum: ['female', 'male', 'other', 'undisclosed'],
+    },
     bloodGroup: {
       type: String,
       enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'],

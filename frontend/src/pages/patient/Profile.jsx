@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import Field from '@/components/common/Field';
+import { GENDER_OPTIONS, genderLabel } from '@/lib/patientFields';
 import Spinner from '@/components/common/Spinner';
 import * as patientApi from '@/api/patient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ const toList = (line) =>
 const EMPTY = {
   phone: '',
   age: '',
+  gender: '',
   bloodGroup: '',
   allergies: '',
   existingConditions: '',
@@ -50,6 +52,7 @@ const Profile = () => {
     setForm({
       phone: profile.user?.phone ?? '',
       age: profile.age ?? '',
+      gender: profile.gender ?? '',
       bloodGroup: profile.bloodGroup ?? '',
       allergies: toLine(profile.allergies),
       existingConditions: toLine(profile.existingConditions),
@@ -78,6 +81,7 @@ const Profile = () => {
       existingConditions: toList(form.existingConditions),
       ...(form.phone && { phone: form.phone }),
       ...(form.age !== '' && { age: form.age }),
+      ...(form.gender && { gender: form.gender }),
       ...(form.bloodGroup && { bloodGroup: form.bloodGroup }),
     };
 
@@ -119,6 +123,7 @@ const Profile = () => {
 
   const summary = [
     ['Age', profile?.age ? `${profile.age}` : 'Not set'],
+    ['Gender', genderLabel(profile?.gender) ?? 'Not set'],
     ['Blood group', profile?.bloodGroup || 'Not set'],
     ['Allergies', profile?.allergies?.length ? `${profile.allergies.length} listed` : 'None'],
     [
@@ -189,6 +194,22 @@ const Profile = () => {
                 error={fieldErrors.age}
               />
             </div>
+            <Field label="Gender" name="gender" error={fieldErrors.gender}>
+              <select
+                id="gender"
+                name="gender"
+                value={form.gender}
+                onChange={change}
+                className="h-11 w-full rounded-lg border border-input bg-background px-4 text-sm outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+              >
+                <option value="">Not set</option>
+                {GENDER_OPTIONS.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
 
             <Field label="Blood group" name="bloodGroup" error={fieldErrors.bloodGroup}>
               <select

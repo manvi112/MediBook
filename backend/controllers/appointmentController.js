@@ -1,5 +1,7 @@
+import mongoose from 'mongoose';
 import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
+import patientProfileModel from '../models/patientProfile.js';
 import { isProfileComplete } from '../utils/doctorVisibility.js';
 import {
   CANCELLATION_LEAD_MINUTES,
@@ -51,6 +53,49 @@ const applyUpcoming = (filter, query) => {
   }
 
   return { date: 1, startTime: 1 };
+};
+
+const withPatientInfo = async (appointments, doctorId) => {
+  const patientIds = appointments.map(a => a.patient?._id).filter(Boolean);
+  if (patientIds.length === 0) return appointments.map(a => a.toObject());
+
+  const [profiles, visits] = await Promise.all([
+    patientProfileModel
+      .find({ user: { $in: patientIds } })
+      .select('user age gender bloodGroup allergies existingConditions'),
+    appointmentModel.aggregate([
+      {
+        $match: {
+          doctor: new mongoose.Types.ObjectId(String(doctorId)),
+          patient: { $in: patientIds },
+          status: { $nin: ['cancelled', 'expired'] },
+        },
+      },
+      { $group: { _id: '$patient', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const profileByUser = new Map(profiles.map(p => [String(p.user), p]));
+  const visitsByUser = new Map(visits.map(v => [String(v._id), v.count]));
+
+  return appointments.map(a => {
+    const id = a.patient ? String(a.patient._id) : null;
+    const profile = id ? profileByUser.get(id) : null;
+
+    return {
+      ...a.toObject(),
+      patientInfo: profile
+        ? {
+            age: profile.age,
+            gender: profile.gender,
+            bloodGroup: profile.bloodGroup,
+            allergies: profile.allergies,
+            existingConditions: profile.existingConditions,
+          }
+        : null,
+      visitCount: id ? visitsByUser.get(id) ?? 0 : 0,
+    };
+  });
 };
 
 const withDoctorInfo = async (appointments) => {
@@ -212,7 +257,7 @@ export const getDoctorAppointments = async (req, res) => {
 
   res.status(200).json({
     success: true,
-    appointments,
+    appointments: await withPatientInfo(appointments, req.session.userId),
     pagination: buildPaginationMeta({ page, limit, total }),
   });
 };

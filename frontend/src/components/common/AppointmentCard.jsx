@@ -1,10 +1,12 @@
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Clock, MapPin, Phone, Wallet } from 'lucide-react';
 import StatusBadge from '@/components/common/StatusBadge';
 import { dateParts, durationMinutes, formatTime } from '@/utils/date';
+import { genderLabel } from '@/lib/patientFields';
 
 const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, highlight = false }) => {
-  const { doctor, patient, doctorSnapshot, doctorInfo, status } = appointment;
+  const { doctor, patient, doctorSnapshot, doctorInfo, patientInfo, status } = appointment;
   const minutes = durationMinutes(appointment.startTime, appointment.endTime);
 
   const forPatient = viewer === 'patient';
@@ -39,7 +41,15 @@ const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, high
       <div className="min-w-0 flex-1">
         {/* justify-between pushes the badge to the far edge of the content
             column instead of letting it sit against the name */}
-        <p className="font-semibold">{name}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-semibold">{name}</p>
+
+          {!forPatient && appointment.visitCount === 1 && (
+            <Badge variant="outline" className="font-normal">
+              New patient
+            </Badge>
+          )}
+        </div>
 
         {forPatient && doctorSnapshot?.specialization && (
           <p className="mt-0.5 text-sm text-muted-foreground">{doctorSnapshot.specialization}</p>
@@ -50,6 +60,44 @@ const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, high
             <MapPin className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{location}</span>
           </p>
+        )}
+
+        {!forPatient && patientInfo && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+            {typeof patientInfo.age === 'number' && <span>{patientInfo.age} yrs</span>}
+            {genderLabel(patientInfo.gender) && <span>{genderLabel(patientInfo.gender)}</span>}
+            {patientInfo.bloodGroup && <span>Blood group {patientInfo.bloodGroup}</span>}
+          </div>
+        )}
+
+        {!forPatient && patientInfo?.allergies?.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-destructive">
+              Allergies
+            </span>
+            {patientInfo.allergies.map(item => (
+              <Badge
+                key={item}
+                variant="outline"
+                className="border-destructive/40 font-normal text-destructive"
+              >
+                {item}
+              </Badge>
+            ))}
+          </div>
+        )}
+
+        {!forPatient && patientInfo?.existingConditions?.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              Conditions
+            </span>
+            {patientInfo.existingConditions.map(item => (
+              <Badge key={item} variant="outline" className="font-normal">
+                {item}
+              </Badge>
+            ))}
+          </div>
         )}
 
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
