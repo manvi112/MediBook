@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import doctorProfileModel from '../models/doctorProfile.js';
 import appointmentModel from '../models/appointment.js';
 import { availableSlotsCheck } from '../utils/availableSlotsCheck.js';
+import { expirePendingAppointments } from '../utils/expirePendingAppointments.js';
 import { completeProfileFilter } from '../utils/doctorVisibility.js';
 import userModel from '../models/user.js';
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
@@ -103,6 +104,8 @@ export const updateAvailability = async (req, res) => {
 };
 
 export const getAvailableSlots = async (req, res) => {
+  await expirePendingAppointments();
+
   const doctor = await doctorProfileModel.findOne({
     user: req.params.id,
     isApproved: true,

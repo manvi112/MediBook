@@ -2,11 +2,14 @@ import appointmentModel from "../models/appointment.js";
 import doctorProfileModel from '../models/doctorProfile.js';
 import { isProfileComplete } from '../utils/doctorVisibility.js';
 import {
+  CANCELLATION_LEAD_MINUTES,
   availableSlotsCheck,
   bookingWindowError,
   clinicNow,
   getShiftForSlot,
+  minutesUntil,
 } from '../utils/availableSlotsCheck.js';
+import { expirePendingAppointments } from '../utils/expirePendingAppointments.js';
 
 import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
@@ -68,6 +71,8 @@ const withDoctorInfo = async (appointments) => {
 
 export const bookAppointment = async (req, res) => {
   const { doctorId, date, startTime, reason } = req.body;
+
+  await expirePendingAppointments();
 
   const windowError = bookingWindowError(date);
   if (windowError) {
@@ -156,6 +161,8 @@ export const bookAppointment = async (req, res) => {
 
 export const getPatientAppointments = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
+  await expirePendingAppointments();
+
   const filter = { patient: req.session.userId };
 
   if (req.query.status) {
@@ -183,6 +190,8 @@ export const getPatientAppointments = async (req, res) => {
 
 export const getDoctorAppointments = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
+  await expirePendingAppointments();
+
   const filter = { doctor: req.session.userId };
 
   if (req.query.status) {
@@ -223,12 +232,23 @@ export const updateAppointmentStatus = async (req, res) => {
     return res.status(403).json({ success: false, message: 'Not authorized to update this appointment' });
   }
 
-  if (appointment.status === 'cancelled' || appointment.status === 'completed') {
+  if (['cancelled', 'completed', 'expired'].includes(appointment.status)) {
     return res.status(400).json({ success: false, message: 'Cannot update this appointment' });
   }
 
   if (role === 'patient' && status !== 'cancelled') {
     return res.status(403).json({ success: false, message: 'Patients can only cancel appointments' });
+  }
+
+  if (role === 'patient' && appointment.status === 'confirmed') {
+    const minutesLeft = minutesUntil(appointment.date, appointment.startTime);
+
+    if (minutesLeft < CANCELLATION_LEAD_MINUTES) {
+      return res.status(400).json({
+        success: false,
+        message: `Appointments can only be cancelled at least ${CANCELLATION_LEAD_MINUTES / 60} hours before they start. Please call the clinic instead.`,
+      });
+    }
   }
 
   const doctorAllowedStatuses = ['confirmed', 'cancelled', 'completed'];

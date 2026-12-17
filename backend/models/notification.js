@@ -11,6 +11,7 @@ const notificationSchema = new mongoose.Schema(
         'appointment_confirmed',
         'appointment_cancelled',
         'appointment_reminder',
+        'appointment_expired',
       ],
     },
     isRead: { type: Boolean, default: false },

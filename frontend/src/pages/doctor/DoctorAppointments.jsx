@@ -73,7 +73,7 @@ const DoctorAppointments = () => {
   const past = appointments
     .filter(
       a =>
-        ['completed', 'cancelled'].includes(a.status) ||
+        ['completed', 'cancelled', 'expired'].includes(a.status) ||
         (a.status === 'confirmed' && dayOf(a) < today),
     )
     .sort((a, b) => byDate(b, a));

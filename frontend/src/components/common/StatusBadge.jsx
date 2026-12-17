@@ -3,6 +3,7 @@ const STYLES = {
   confirmed: 'bg-primary/25 text-foreground',
   cancelled: 'bg-destructive/10 text-destructive',
   completed: 'bg-accent text-accent-foreground',
+  expired: 'bg-muted text-muted-foreground',
 };
 
 const LABELS = {
@@ -10,6 +11,7 @@ const LABELS = {
   confirmed: 'Confirmed',
   cancelled: 'Cancelled',
   completed: 'Completed',
+  expired: 'Expired',
 };
 
 const StatusBadge = ({ status }) => (

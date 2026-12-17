@@ -27,6 +27,9 @@ export const MAX_BOOKING_DAYS_AHEAD = 30;
 export const CLINIC_TIME_ZONE = 'Asia/Kolkata';
 
 export const MIN_LEAD_MINUTES = 15;
+export const CANCELLATION_LEAD_MINUTES = 120;
+
+export const PENDING_EXPIRY_HOURS = 24;
 
 export const clinicNow = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -47,8 +50,18 @@ export const clinicNow = () => {
   };
 };
 
-const toIsoDate = (value) =>
+export const toIsoDate = (value) =>
   value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+
+export const minutesUntil = (date, startTime) => {
+  const { date: today, minutes: nowMinutes } = clinicNow();
+
+  const days = Math.round(
+    (Date.parse(`${toIsoDate(date)}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000
+  );
+
+  return days * 1440 + toMinutes(startTime) - nowMinutes;
+};
 
 export const bookingWindowError = (date) => {
   if (Number.isNaN(new Date(date).getTime())) return 'Invalid date';
