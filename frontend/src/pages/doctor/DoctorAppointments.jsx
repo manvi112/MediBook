@@ -20,6 +20,7 @@ import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { doctorAppointmentsQuery } from '@/lib/queries';
+import { canMarkDone } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, todayIso } from '@/utils/date';
 
 const byDate = (a, b) =>
@@ -124,6 +125,9 @@ const DoctorAppointments = () => {
 
     return (
       <div className="flex items-center gap-1.5">
+        {/* an appointment is not done until it has happened; before then the
+            only thing left to offer is calling it off */}
+        {canMarkDone(appointment) && (
         <ConfirmButton
           label="Mark done"
           confirmLabel="Yes, mark done"
@@ -134,6 +138,7 @@ const DoctorAppointments = () => {
           pending={busy}
           onConfirm={() => setStatus(appointment._id, 'completed')}
         />
+        )}
         <ConfirmButton
           label="Cancel"
           confirmLabel="Yes, cancel"

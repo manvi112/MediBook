@@ -65,6 +65,19 @@ export const isUpcoming = (appointment) => {
   return hours * 60 + minutes > now.getHours() * 60 + now.getMinutes();
 };
 
+export const minutesUntil = (value, hhmm) => {
+  const [year, month, day] = String(value).slice(0, 10).split('-').map(Number);
+  const [hours, mins] = hhmm.split(':').map(Number);
+
+  const now = new Date();
+  const days =
+    (Date.UTC(year, month - 1, day) -
+      Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) /
+    86400000;
+
+  return days * 1440 + hours * 60 + mins - (now.getHours() * 60 + now.getMinutes());
+};
+
 /** A friendly greeting for the dashboard header. */
 export const greeting = () => {
   const hour = new Date().getHours();

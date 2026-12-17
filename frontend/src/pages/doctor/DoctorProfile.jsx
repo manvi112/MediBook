@@ -22,6 +22,12 @@ const EMPTY = {
   clinicAddress: '',
   bio: '',
 };
+const bookingStateOf = (profile, missing) => {
+  if (!profile?.isApproved) return 'Closed - awaiting approval';
+  if (missing.length > 0) return 'Closed - profile incomplete';
+  if (profile.isOnline === false) return 'Paused by you';
+  return 'Open';
+};
 
 const DoctorProfile = () => {
   const { user } = useAuth();
@@ -94,6 +100,8 @@ const DoctorProfile = () => {
 
   const missing = missingProfileFields(profile);
 
+  const bookingState = bookingStateOf(profile, missing);
+
   return (
     <div>
       <PageHeader title="Profile" subtitle="What patients see when they find you." />
@@ -134,7 +142,7 @@ const DoctorProfile = () => {
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Bookings</dt>
-                <dd className="font-medium">{profile?.isOnline === false ? 'Paused' : 'Open'}</dd>
+                <dd className="font-medium">{bookingState}</dd>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-muted-foreground">Registration</dt>

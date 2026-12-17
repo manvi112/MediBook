@@ -300,6 +300,16 @@ export const updateAppointmentStatus = async (req, res) => {
   if (role === 'doctor' && !doctorAllowedStatuses.includes(status)) {
     return res.status(400).json({ success: false, message: 'Invalid status' });
   }
+  if (role === 'doctor' && status === 'completed') {
+    const minutesLeft = minutesUntil(appointment.date, appointment.endTime);
+
+    if (minutesLeft > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'This appointment has not finished yet',
+      });
+    }
+  }
 
   appointment.status = status;
   await appointment.save();

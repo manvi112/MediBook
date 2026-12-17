@@ -22,6 +22,7 @@ import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { patientAppointmentsQuery } from '@/lib/queries';
+import { canPatientCancel } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, isUpcoming, relativeDay } from '@/utils/date';
 
 const StatTile = ({ icon: Icon, value, label, loading }) => (
@@ -159,6 +160,7 @@ const MyAppointments = () => {
                     viewer="patient"
                     highlight={index === 0}
                     actions={
+                      canPatientCancel(appointment) ? (
                       <ConfirmButton
                         label="Cancel"
                         confirmLabel="Yes, cancel"
@@ -168,6 +170,11 @@ const MyAppointments = () => {
                         pending={cancellingId === appointment._id}
                         onConfirm={() => cancel(appointment._id)}
                       />
+                      ) : (
+                        <p className="max-w-32 text-right text-xs text-muted-foreground">
+                          Call the clinic to cancel
+                        </p>
+                      )
                     }
                   />
                 ))}
