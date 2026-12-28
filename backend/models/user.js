@@ -21,8 +21,10 @@ const userSchema = new mongoose.Schema({
   isActive: { type: Boolean, default: true },
 
   // Forgot-password flow
-  resetPasswordToken: { type: String },
-  resetPasswordExpires: { type: Date },
+  resetPasswordToken: { type: String, select: false },
+  resetPasswordExpires: { type: Date, select: false },
+
+  passwordChangedAt: { type: Date, select: false },
 }, { timestamps: true });
 
 const userModel = mongoose.model('User', userSchema);

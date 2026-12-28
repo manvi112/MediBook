@@ -112,7 +112,7 @@ export const availableSlotsCheck = async (doctor, date) => {
   const { date: today, minutes: nowMinutes } = clinicNow();
   const earliestStart = iso === today ? nowMinutes + MIN_LEAD_MINUTES : -1;
 
-  const allSlots = new Set();
+  const slotEnds = new Map();
   for (const shift of shifts) {
     const startTotal = toMinutes(shift.startTime);
     const endTotal = toMinutes(shift.endTime);
@@ -120,7 +120,8 @@ export const availableSlotsCheck = async (doctor, date) => {
 
     if (!Number.isFinite(duration) || duration <= 0) continue;
 
-    for (let time = startTotal; time < endTotal; time += duration) {
+
+    for (let time = startTotal; time + duration <= endTotal; time += duration) {
       if (time < earliestStart) continue;
 
       // a slot is lost if it OVERLAPS the time off, not only if it starts
@@ -129,9 +130,7 @@ export const availableSlotsCheck = async (doctor, date) => {
       const slotEnd = time + duration;
       if (offRanges.some(([from, to]) => time < to && slotEnd > from)) continue;
 
-      const hours = Math.floor(time / 60).toString().padStart(2, '0');
-      const mins = (time % 60).toString().padStart(2, '0');
-      allSlots.add(`${hours}:${mins}`);
+      slotEnds.set(time, slotEnd);
     }
   }
 
@@ -141,6 +140,15 @@ export const availableSlotsCheck = async (doctor, date) => {
     status: { $in: ['pending', 'confirmed'] },
   });
 
-  const bookedSlots = bookedAppointments.map(a => a.startTime);
-  return [...allSlots].sort().filter(slot => !bookedSlots.includes(slot));
+  const bookedRanges = bookedAppointments.map(a => [toMinutes(a.startTime), toMinutes(a.endTime)]);
+
+  return [...slotEnds]
+    .filter(([start, end]) => !bookedRanges.some(([from, to]) => start < to && end > from))
+    .map(([start]) => start)
+    .sort((a, b) => a - b)
+    .map(time => {
+      const hours = Math.floor(time / 60).toString().padStart(2, '0');
+      const mins = (time % 60).toString().padStart(2, '0');
+      return `${hours}:${mins}`;
+    });
 };

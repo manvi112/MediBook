@@ -42,7 +42,7 @@ const Field = ({ label, name, error, hint, children, ...inputProps }) => {
             <Button
               type="button"
               variant="ghost"
-              className="absolute right-1 top-1/2 size-9 -translate-y-1/2 rounded-md p-0 text-muted-foreground hover:text-foreground"
+              className="absolute right-1 top-1 size-9 rounded-md p-0 text-muted-foreground hover:text-foreground"
               aria-label={revealed ? 'Hide password' : 'Show password'}
               aria-pressed={revealed}
               onClick={() => setRevealed(current => !current)}

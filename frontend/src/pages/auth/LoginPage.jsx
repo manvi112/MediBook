@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import AuthShell from './AuthShell';
 import Field from '@/components/common/Field';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/useAuth';
 import { homeFor } from '@/utils/routes';
 import { splitError } from '@/utils/form';
+import { clearSessionEnded, readSessionEnded } from '@/lib/sessionEnded';
 
 const LoginPage = () => {
   const { login, user, loading } = useAuth();
@@ -17,6 +18,11 @@ const LoginPage = () => {
   const [error, setError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [ended] = useState(readSessionEnded);
+  useEffect(() => clearSessionEnded(), []);
+
+  const notice = location.state?.notice ?? ended?.notice;
+  const returnTo = location.state?.from ?? ended?.from;
 
   if (loading) return <Spinner fullScreen label="Checking your session" />;
   if (user) return <Navigate to={homeFor(user.role)} replace />;
@@ -32,9 +38,8 @@ const LoginPage = () => {
     try {
       const signedIn = await login(form);
 
-      const intended = location.state?.from;
       const home = homeFor(signedIn.role);
-      navigate(intended?.startsWith(`/${signedIn.role}`) ? intended : home, { replace: true });
+      navigate(returnTo?.startsWith(`/${signedIn.role}`) ? returnTo : home, { replace: true });
     } catch (err) {
       const { banner, fields } = splitError(err);
       setError(banner);
@@ -50,9 +55,9 @@ const LoginPage = () => {
       subtitle="Sign in to manage your appointments."
       footer={<>New here? <Link to="/signup" className="font-medium underline underline-offset-4 transition-opacity hover:opacity-70">Create an account</Link></>}
     >
-      {location.state?.notice && !error && (
+      {notice && !error && (
         <div className="mb-5 rounded-lg border border-primary/40 bg-primary/10 px-4 py-3 text-sm leading-relaxed">
-          {location.state.notice}
+          {notice}
         </div>
       )}
 

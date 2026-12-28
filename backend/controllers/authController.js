@@ -43,6 +43,7 @@ const signupPatient = async (req, res) => {
   await regenerateSession(req);
   req.session.userId = patient._id;
   req.session.role = patient.role;
+  req.session.issuedAt = Date.now();
 
   res.status(201).json({ success: true, message: 'Patient signed up successfully' });
 };
@@ -130,6 +131,8 @@ const login = async (req, res) => {
   await regenerateSession(req);
   req.session.userId = user._id;
   req.session.role = user.role;
+  // compared against passwordChangedAt on every request, see middleware/auth.js
+  req.session.issuedAt = Date.now();
 
   const { password: _, ...userWithoutPassword } = user.toObject();
   res.status(200).json({ success: true, user: userWithoutPassword });
@@ -196,6 +199,11 @@ const resetPassword = async (req, res) => {
 
   const salt = await bcrypt.genSalt(10);
   user.password = await bcrypt.hash(password, salt);
+
+  // every session that already exists started before this moment, so
+  // middleware/auth.js will refuse all of them - including one an attacker
+  // might be holding, which is the usual reason for resetting a password
+  user.passwordChangedAt = new Date();
 
   user.resetPasswordToken = undefined;
   user.resetPasswordExpires = undefined;

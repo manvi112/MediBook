@@ -1,4 +1,9 @@
 import axios from 'axios';
+import { markSessionEnded } from '@/lib/sessionEnded';
+
+const SIGNED_IN_AREA = /^\/(patient|doctor|admin)(\/|$)/;
+
+let redirecting = false;
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
@@ -22,6 +27,20 @@ api.interceptors.response.use(
         : error.response?.status >= 500
           ? 'Cannot reach the server. Is the backend running on port 4000?'
           : 'Something went wrong. Please try again.');
+
+    if (
+      error.response?.status === 401 &&
+      !error.config?.url?.startsWith('/auth/') &&
+      SIGNED_IN_AREA.test(window.location.pathname) &&
+      !redirecting
+    ) {
+      redirecting = true;
+      markSessionEnded(
+        data?.message ?? 'Your session has ended. Please log in again.',
+        window.location.pathname,
+      );
+      window.location.replace('/login');
+    }
 
     const normalised = new Error(message);
     normalised.status = error.response?.status;

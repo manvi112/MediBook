@@ -29,17 +29,20 @@ const AdminUsers = () => {
 
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [notice, setNotice] = useState('');
 
   const users = data?.users ?? [];
 
   const act = async (userId, action) => {
     setBusyId(userId);
     setActionError('');
+    setNotice('');
 
     try {
-      await (action === 'deactivate'
+      const result = await (action === 'deactivate'
         ? adminApi.deactivateUser(userId)
         : adminApi.reactivateUser(userId));
+      setNotice(result?.message ?? '');
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.allUsers });
     } catch (err) {
       setActionError(err.message);
@@ -61,6 +64,9 @@ const AdminUsers = () => {
 
       <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={actionError} className="mb-4" />
+      {notice && (
+        <p className="mb-4 rounded-[10px] border border-border bg-card px-4 py-3 text-sm">{notice}</p>
+      )}
 
       {!loading && !error && (
         <div className="grid gap-2">
@@ -114,7 +120,11 @@ const AdminUsers = () => {
                       label="Deactivate"
                       confirmLabel="Yes, deactivate"
                       title="Deactivate this account?"
-                      description="They will not be able to sign in. You can reactivate the account later."
+                      description={
+                        user.role === 'doctor'
+                          ? 'They will not be able to sign in, and they leave search. Every upcoming appointment with them is cancelled and each patient is told. Reactivating later restores the account, not the appointments.'
+                          : 'They will not be able to sign in. Every upcoming appointment they have is cancelled and each doctor is told. Reactivating later restores the account, not the appointments.'
+                      }
                       pending={busy}
                       onConfirm={() => act(user._id, 'deactivate')}
                     />

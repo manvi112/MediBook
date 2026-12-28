@@ -1,11 +1,23 @@
+import appointmentModel from '../models/appointment.js';
 import doctorProfileModel from '../models/doctorProfile.js';
+import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
+import { clinicNow } from '../utils/availableSlotsCheck.js';
+import sendEmail from '../utils/sendEmail.js';
+import { appointmentCancelledAccountClosed } from '../utils/emailTemplates.js';
 
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 
 export const getPendingDoctors = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
-  const filter = { isApproved: false };
+  const deactivated = await userModel
+    .find({ role: 'doctor', isActive: false })
+    .select('_id');
+
+  const filter = {
+    isApproved: false,
+    user: { $nin: deactivated.map(u => u._id) },
+  };
 
   // documents are included on purpose: the admin needs the certificates to review
   const [doctors, total] = await Promise.all([
@@ -26,24 +38,33 @@ export const getPendingDoctors = async (req, res) => {
 };
 
 export const approveDoctor = async (req, res) => {
-  const doctor = await doctorProfileModel.findByIdAndUpdate(
-    req.params.id,
-    { $set: { isApproved: true } },
-    { returnDocument: 'after' }
-  ).populate('user', 'name email phone');
+  const doctor = await doctorProfileModel
+    .findById(req.params.id)
+    .populate('user', 'name email phone isActive');
 
-  if (!doctor) {
+  if (!doctor || !doctor.user) {
     return res.status(404).json({ success: false, message: 'Doctor not found' });
   }
+
+  if (doctor.user.isActive === false) {
+    return res.status(400).json({
+      success: false,
+      message: 'This account is deactivated. Reactivate it from Users before approving.',
+    });
+  }
+
+  doctor.isApproved = true;
+  await doctor.save();
 
   res.status(200).json({ success: true, doctor });
 };
 
 export const rejectDoctor = async (req, res) => {
-  const doctor = await doctorProfileModel.findById(req.params.id);
+  const doctor = await doctorProfileModel.findById(req.params.id).populate('user', 'isActive');
   if (!doctor) {
     return res.status(404).json({ success: false, message: 'Doctor not found' });
   }
+  const userId = doctor.user?._id;
 
   // Only a doctor who was never approved can be removed outright: they could
   // neither sign in nor be booked, so there are no appointments or notifications
@@ -56,8 +77,22 @@ export const rejectDoctor = async (req, res) => {
     });
   }
 
+  if (doctor.user?.isActive === false) {
+    return res.status(400).json({
+      success: false,
+      message: 'This account is deactivated, not pending. Manage it from Users instead.',
+    });
+  }
+
+  if (userId && (await appointmentModel.exists({ doctor: userId }))) {
+    return res.status(400).json({
+      success: false,
+      message: 'This doctor has appointment history and cannot be deleted. Deactivate the account instead.',
+    });
+  }
+
   await doctorProfileModel.findByIdAndDelete(doctor._id);
-  await userModel.findByIdAndDelete(doctor.user);
+  if (userId) await userModel.findByIdAndDelete(userId);
 
   res.status(200).json({ success: true, message: 'Doctor rejected successfully' });
 };
@@ -76,6 +111,52 @@ export const getAllUsers = async (req, res) => {
     users,
     pagination: buildPaginationMeta({ page, limit, total }),
   });
+};
+
+const cancelUpcomingFor = async (user) => {
+  const side = user.role === 'doctor' ? 'doctor' : 'patient';
+  const other = side === 'doctor' ? 'patient' : 'doctor';
+
+  const { date: today, minutes } = clinicNow();
+  const startOfToday = new Date(`${today}T00:00:00.000Z`);
+  const nowTime = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+  const upcoming = await appointmentModel
+    .find({
+      [side]: user._id,
+      status: { $in: ['pending', 'confirmed'] },
+      $or: [
+        { date: { $gt: startOfToday } },
+        { date: startOfToday, startTime: { $gte: nowTime } },
+      ],
+    })
+    .populate(other, 'name email');
+
+  if (upcoming.length === 0) return 0;
+
+  await appointmentModel.updateMany(
+    { _id: { $in: upcoming.map(a => a._id) } },
+    { $set: { status: 'cancelled' } },
+  );
+
+  const closedName = side === 'doctor' ? `Dr. ${user.name}` : user.name;
+  const affected = upcoming.filter(a => a[other]);
+
+  await notificationModel.insertMany(
+    affected.map(a => ({
+      user: a[other]._id,
+      message: `Your appointment with ${closedName} on ${a.date.toDateString()} at ${a.startTime} was cancelled because their account is no longer active`,
+      type: 'appointment_cancelled',
+    })),
+  );
+  for (const a of affected) {
+    sendEmail({
+      to: a[other].email,
+      ...appointmentCancelledAccountClosed(closedName, a.date.toDateString(), a.startTime),
+    });
+  }
+
+  return upcoming.length;
 };
 
 // Deactivates rather than deletes. Appointment history is a medical record that
@@ -100,6 +181,8 @@ export const deleteUser = async (req, res) => {
   user.isActive = false;
   await user.save();
 
+  const cancelled = await cancelUpcomingFor(user);
+
   // a deactivated doctor must also drop out of search, booking and the slots
   // endpoint, all of which already filter on isApproved
   if (user.role === 'doctor') {
@@ -109,7 +192,13 @@ export const deleteUser = async (req, res) => {
     );
   }
 
-  res.status(200).json({ success: true, message: 'User deactivated successfully' });
+  res.status(200).json({
+    success: true,
+    cancelled,
+    message: cancelled
+      ? `User deactivated. ${cancelled} upcoming appointment${cancelled === 1 ? ' was' : 's were'} cancelled and the other person notified.`
+      : 'User deactivated. They had no upcoming appointments.',
+  });
 };
 
 export const reactivateUser = async (req, res) => {

@@ -41,6 +41,17 @@ export const appointmentCancelledDoctor = (patientName, date, startTime) => ({
   `
 });
 
+export const appointmentCancelledAccountClosed = (withName, date, startTime) => ({
+  subject: 'Appointment Cancelled',
+  html: `
+    <h2>Appointment Cancelled</h2>
+    <p>Your appointment with <strong>${withName}</strong> has been cancelled because their MediBook account is no longer active.</p>
+    <p>Date: <strong>${date}</strong></p>
+    <p>Time: <strong>${startTime}</strong></p>
+    <p>The time slot has been released. You can book again from MediBook.</p>
+  `
+});
+
 export const appointmentCompletedPatient = (doctorName) => ({
   subject: 'Appointment Completed',
   html: `
