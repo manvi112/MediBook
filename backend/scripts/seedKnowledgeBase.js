@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import 'dotenv/config';
+import { getDatabaseName, getMongoUri } from '../config/databaseUri.js';
 import { getEmbeddings } from '../utils/embeddings.js';
 import KnowledgeChunk from '../models/knowledgeChunk.js';
 
@@ -69,7 +70,8 @@ const knowledgeChunks = [
 const seedKnowledgeBase = async () => {
   try {
 
-    await mongoose.connect(`${process.env.MONGODB_URI}/medibook`);
+    await mongoose.connect(getMongoUri());
+    console.log(`Using database: ${getDatabaseName()}`);
     console.log('MongoDB connected');
 
     await KnowledgeChunk.deleteMany({});

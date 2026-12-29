@@ -1,11 +1,13 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import 'dotenv/config';
+import { getDatabaseName, getMongoUri } from '../config/databaseUri.js';
 import userModel from '../models/user.js';
 
 const seedAdmin = async () => {
   try {
-    await mongoose.connect(`${process.env.MONGODB_URI}/medibook`);
+    await mongoose.connect(getMongoUri());
+    console.log(`Using database: ${getDatabaseName()}`);
 
     const existingAdmin = await userModel.findOne({ role: 'admin' });
     if (existingAdmin) {

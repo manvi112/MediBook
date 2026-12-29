@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { getDatabaseName, getMongoUri } from '../config/databaseUri.js';
 import mongoose from 'mongoose';
 import { getEmbedding } from '../utils/embeddings.js';
 import cosineSimilarity from '../utils/cosineSimilarity.js';
@@ -8,7 +9,8 @@ const testQuery = "I have chest pain and shortness of breath";
 
 const testRag = async () => {
   try {
-    await mongoose.connect(`${process.env.MONGODB_URI}/medibook`);
+    await mongoose.connect(getMongoUri());
+    console.log(`Using database: ${getDatabaseName()}`);
     console.log('MongoDB connected');
 
     // embed the query
