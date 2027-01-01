@@ -1,101 +1,132 @@
-import { useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
-import { Menu } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import Wordmark from '@/components/common/Wordmark';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import ProfileMenu from '@/components/layout/ProfileMenu';
 
+/**
+ * The signed-in layout for patients, doctors and admins.
+ *
+ * Left: a sidebar holding only the tabs, one flat list. Each app passes its own
+ * list (PatientApp, DoctorApp, AdminApp), so every role only ever sees its own
+ * tabs. On a laptop it collapses to icons (the button in the top bar, the thin
+ * rail on its edge, or Ctrl/Cmd+B); on a phone it slides in as a drawer.
+ *
+ * Top: the sidebar button on the left; theme, notifications and the profile
+ * menu on the right. The profile deliberately stays out of the sidebar.
+ *
+ * navItems: [{ to, label, icon, prefetch? }]
+ */
 const DashboardShell = ({
   navItems,
   headerAction = null,
   profileTo = null,
   profilePrefetch = null,
-}) => {
-  const [menuOpen, setMenuOpen] = useState(false);
+}) => (
+  // tooltips show each tab's name while the sidebar is collapsed to icons
+  <TooltipProvider>
+    {/* 13rem (208px), narrower than shadcn's default 16rem: the tab names are
+        short, so a wider sidebar only took space from the page */}
+    <SidebarProvider style={{ '--sidebar-width': '13rem' }}>
+      <Sidebar collapsible="icon">
+        <SidebarHeader className="h-16 justify-center px-4 group-data-[collapsible=icon]:px-2">
+          {/* full wordmark when open; the plus mark alone when collapsed */}
+          {/* text-foreground: the sidebar's own text colour is a muted grey,
+              which made the wordmark look faded */}
+          <Wordmark className="text-foreground group-data-[collapsible=icon]:hidden" />
+          <Link
+            to="/"
+            aria-label="MediBook home"
+            className="hidden size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground group-data-[collapsible=icon]:flex"
+          >
+            <svg viewBox="0 0 12 12" className="size-3.5" fill="currentColor" aria-hidden="true">
+              <rect x="4.4" y="0" width="3.2" height="12" rx="1.6" />
+              <rect x="0" y="4.4" width="12" height="3.2" rx="1.6" />
+            </svg>
+          </Link>
+        </SidebarHeader>
 
-  const barLinkClass = ({ isActive }) =>
-    `shrink-0 rounded-full border px-4 py-2 text-sm transition-colors ${
-      isActive
-        ? 'border-primary bg-primary font-medium text-primary-foreground'
-        : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground'
-    }`;
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <NavList items={navItems} />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </SidebarContent>
 
-  const drawerLinkClass = ({ isActive }) =>
-    `rounded-lg px-4 py-3 text-sm transition-colors ${
-      isActive
-        ? 'bg-primary font-medium text-primary-foreground'
-        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-    }`;
+        <SidebarRail />
+      </Sidebar>
 
-  const links = (drawer = false) =>
-    navItems.map(item => (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        className={drawer ? drawerLinkClass : barLinkClass}
-        onPointerEnter={item.prefetch}
-        onPointerDown={drawer ? item.prefetch : undefined}
-        onFocus={item.prefetch}
-        onClick={drawer ? () => setMenuOpen(false) : undefined}
-      >
-        {item.label}
-      </NavLink>
-    ));
-
-  return (
-    <div className="min-h-svh bg-background">
-      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-5">
-          <div className="flex items-center gap-2">
-            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-              <SheetTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    className="size-9 rounded-lg p-0 md:hidden"
-                    aria-label="Open menu"
-                  />
-                }
-              >
-                <Menu className="size-5" aria-hidden="true" />
-              </SheetTrigger>
-
-              <SheetContent side="left" className="w-72">
-                <SheetHeader>
-                  <SheetTitle>
-                    <Wordmark size="sm" />
-                  </SheetTitle>
-                </SheetHeader>
-
-                <nav className="grid gap-1 px-4 pb-4">{links(true)}</nav>
-              </SheetContent>
-            </Sheet>
-
-            <Wordmark size="sm" />
-          </div>
-
-          <nav className="hidden items-center gap-1.5 md:flex">{links()}</nav>
+      <SidebarInset>
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/85 px-4 backdrop-blur md:px-6">
+          <SidebarTrigger />
 
           <div className="flex shrink-0 items-center gap-1.5">
             <ThemeToggle />
             {headerAction}
             <ProfileMenu profileTo={profileTo} profilePrefetch={profilePrefetch} />
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8">
-        <Outlet />
-      </main>
-    </div>
+        <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8">
+          <Outlet />
+        </div>
+      </SidebarInset>
+    </SidebarProvider>
+  </TooltipProvider>
+);
+
+// Its own component because it needs useSidebar(), which only works inside
+// SidebarProvider.
+const NavList = ({ items }) => {
+  const { pathname } = useLocation();
+  const { isMobile, setOpenMobile } = useSidebar();
+
+  return (
+    <SidebarMenu>
+      {items.map(({ to, label, icon: Icon, prefetch }) => (
+        <SidebarMenuItem key={to}>
+          <SidebarMenuButton
+            // a tab stays active on its sub-pages too, e.g. Find doctors while
+            // booking at /patient/doctors/:id
+            isActive={pathname === to || pathname.startsWith(`${to}/`)}
+            tooltip={label}
+            // The selected tab is filled with the theme's green; hovering any
+            // other tab shows a light tint of the same green. The extra
+            // data-active:hover classes keep the selected tab fully green when
+            // the pointer is over it too, instead of fading to the tint.
+            className="hover:bg-primary/10 hover:text-foreground active:bg-primary/15 active:text-foreground data-active:bg-primary data-active:text-primary-foreground data-active:hover:bg-primary data-active:hover:text-primary-foreground"
+            render={
+              <Link
+                to={to}
+                onPointerEnter={prefetch}
+                onFocus={prefetch}
+                // on a phone the sidebar is a drawer: close it once a tab is picked
+                onClick={() => isMobile && setOpenMobile(false)}
+              />
+            }
+          >
+            {Icon && <Icon aria-hidden="true" />}
+            <span>{label}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
   );
 };
 

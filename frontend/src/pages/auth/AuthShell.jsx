@@ -34,7 +34,7 @@ const AuthShell = ({ title, subtitle, children, footer, wide = false }) => (
     {/* gradient side */}
     <MeshGradient
       className="relative hidden lg:block lg:sticky lg:top-0 lg:h-svh lg:self-start"
-      colors={['var(--primary)', '#34d399', '#5eead4', '#a7f3d0']}
+      colors={['var(--primary)', 'var(--chart-1)', 'var(--chart-5)', 'var(--muted)']}
       points={5}
       softness={0.85}
       fallback="linear-gradient(140deg, oklch(0.95 0.07 160), oklch(0.97 0.04 190))"

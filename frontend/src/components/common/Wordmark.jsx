@@ -1,25 +1,45 @@
 import { Link } from 'react-router-dom';
 
-const Wordmark = ({ className = '', size = 'default' }) => {
-  const box = size === 'sm' ? 'size-8' : 'size-9';
-  const icon = size === 'sm' ? 'size-4' : 'size-4.5';
-  const text = size === 'sm' ? 'text-lg' : 'text-xl';
+// The MediBook wordmark: "medibook" in lowercase, with a small plus in the
+// theme's primary colour standing in for the dot on the i.
+//
+// How the plus is placed: the i is a dotless i (U+0131), wrapped in an
+// inline-block span. The plus is an SVG positioned absolutely inside that span,
+// centred over the stem. Every size is in em, so the plus scales with the text
+// and the same markup works at any font size.
+//
+// The visible letters are hidden from screen readers (a dotless i would be read
+// out oddly) and the link carries the name instead.
+const SIZES = {
+  sm: 'text-xl',
+  default: 'text-2xl',
+};
 
-  return (
-    <Link to="/" className={`inline-flex items-center gap-2.5 ${className}`}>
-      <span className={`flex ${box} items-center justify-center rounded-[11px] bg-[#0F6E56]`}>
-        <svg viewBox="0 0 20 20" className={icon} fill="none" aria-hidden="true">
-          <path
-            d="M10 4.5v11M4.5 10h11"
-            stroke="#ffffff"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
+const Wordmark = ({ className = '', size = 'default' }) => (
+  <Link
+    to="/"
+    aria-label="MediBook home"
+    className={`inline-flex items-center ${className}`}
+  >
+    <span
+      aria-hidden="true"
+      className={`${SIZES[size] ?? SIZES.default} font-semibold leading-none tracking-[-0.02em]`}
+    >
+      med
+      <span className="relative inline-block">
+        {'\u0131'}
+        <svg
+          viewBox="0 0 12 12"
+          className="absolute left-1/2 top-[-0.06em] size-[0.32em] -translate-x-1/2 text-primary"
+          fill="currentColor"
+        >
+          <rect x="4.4" y="0" width="3.2" height="12" rx="1.6" />
+          <rect x="0" y="4.4" width="12" height="3.2" rx="1.6" />
         </svg>
       </span>
-      <span className={`${text} font-semibold tracking-tight`}>MediBook</span>
-    </Link>
-  );
-};
+      book
+    </span>
+  </Link>
+);
 
 export default Wordmark;

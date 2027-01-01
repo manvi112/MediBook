@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
+import { CalendarOff, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import ConfirmButton from '@/components/common/ConfirmButton';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import StatusBadge from '@/components/common/StatusBadge';
-import { inputClass } from '@/components/common/Field';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,6 +22,14 @@ const BLANK = {
 };
 
 const asDate = (value) => String(value).slice(0, 10);
+
+// Field's inputClass is always w-full, so the two time fields each took a
+// whole line ("13:00 / to / 14:00" stacked). With this class every field says
+// its own width: full width for dates and reason, a fixed width for times.
+const fieldClass =
+  'h-10 rounded-lg border border-input bg-background px-3 text-sm outline-none ' +
+  'transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring ' +
+  'focus-visible:ring-3 focus-visible:ring-ring/40';
 
 const describe = (period) => {
   const span =
@@ -44,16 +53,19 @@ const TimeOffSection = ({ profile, onSaved }) => {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
+  // reloads only when the SAVED time off changes, so saving the weekly
+  // schedule (which also refreshes the profile) leaves this form alone
+  const savedTimeOff = profile ? JSON.stringify(profile.timeOff ?? []) : null;
   useEffect(() => {
-    if (!profile) return;
+    if (savedTimeOff === null) return;
     setPeriods(
-      (profile.timeOff ?? []).map(period => ({
+      JSON.parse(savedTimeOff).map(period => ({
         ...period,
         startDate: asDate(period.startDate),
         endDate: asDate(period.endDate),
       })),
     );
-  }, [profile]);
+  }, [savedTimeOff]);
 
   const query = useDebounced(
     JSON.stringify({
@@ -66,7 +78,11 @@ const TimeOffSection = ({ profile, onSaved }) => {
     400,
   );
 
-  const valid = draft.startDate && draft.endDate && draft.startDate <= draft.endDate;
+  const valid =
+    draft.startDate &&
+    draft.endDate &&
+    draft.startDate <= draft.endDate &&
+    (draft.allDay || draft.startTime < draft.endTime);
 
   const queryClient = useQueryClient();
   const conflicts = useQuery({
@@ -80,14 +96,38 @@ const TimeOffSection = ({ profile, onSaved }) => {
   const counts = conflicts.data?.counts;
 
   const change = (event) => {
-    const { name, value, type, checked } = event.target;
-    setDraft(current => ({ ...current, [name]: type === 'checkbox' ? checked : value }));
+    const { name, value } = event.target;
+    setDraft(current => ({ ...current, [name]: value }));
     setSaved(false);
   };
 
-  const add = () => {
-    setPeriods(current => [
-      ...current,
+  // Adding or removing saves straight away: there used to be an "Add to list"
+  // step and then a separate Save, and a period added but never saved was easy
+  // to leave behind without noticing.
+  const persist = async (next) => {
+    const previous = periods;
+    setPeriods(next);
+    setSaving(true);
+    setSaveError('');
+    setSaved(false);
+
+    try {
+      await doctorsApi.updateTimeOff(next);
+      await onSaved?.();
+      setSaved(true);
+      return true;
+    } catch (err) {
+      setPeriods(previous); // put the list back as it was
+      setSaveError(err.message);
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const add = async () => {
+    const ok = await persist([
+      ...periods,
       {
         startDate: draft.startDate,
         endDate: draft.endDate,
@@ -98,30 +138,10 @@ const TimeOffSection = ({ profile, onSaved }) => {
         ...(draft.reason.trim() && { reason: draft.reason.trim() }),
       },
     ]);
-    setDraft(BLANK);
-    setSaved(false);
+    if (ok) setDraft(BLANK);
   };
 
-  const remove = (index) => {
-    setPeriods(current => current.filter((_, i) => i !== index));
-    setSaved(false);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    setSaveError('');
-    setSaved(false);
-
-    try {
-      await doctorsApi.updateTimeOff(periods);
-      await onSaved?.();
-      setSaved(true);
-    } catch (err) {
-      setSaveError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  };
+  const remove = (index) => persist(periods.filter((_, i) => i !== index));
 
   const cancelAppointment = async (id) => {
     setBusyId(id);
@@ -161,7 +181,7 @@ const TimeOffSection = ({ profile, onSaved }) => {
               value={draft.startDate}
               min={todayIso()}
               onChange={change}
-              className={inputClass}
+              className={`${fieldClass} w-full`}
             />
           </label>
 
@@ -173,31 +193,36 @@ const TimeOffSection = ({ profile, onSaved }) => {
               value={draft.endDate}
               min={draft.startDate || todayIso()}
               onChange={change}
-              className={inputClass}
+              className={`${fieldClass} w-full`}
             />
           </label>
         </div>
 
-        <label className="mt-4 flex items-center gap-2.5 text-sm">
-          <input
-            type="checkbox"
-            name="allDay"
+        <label htmlFor="whole-day" className="mt-4 flex items-center gap-2.5 text-sm">
+          <Checkbox
+            id="whole-day"
+            // the theme's input border is nearly white, so an unticked box vanished
+            className="border-muted-foreground/50"
             checked={draft.allDay}
-            onChange={change}
-            className="size-4 accent-primary"
+            onCheckedChange={checked => {
+              setDraft(current => ({ ...current, allDay: checked }));
+              setSaved(false);
+            }}
           />
           Away the whole day
         </label>
 
         {!draft.allDay && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+          // "from - to" on ONE line: each field sets its own width, so neither
+          // stretches to the full row and pushes the other onto the next line
+          <div className="mt-3 flex items-center gap-2">
             <input
               type="time"
               name="startTime"
               aria-label="Away from"
               value={draft.startTime}
               onChange={change}
-              className={`${inputClass} w-auto`}
+              className={`${fieldClass} w-32`}
             />
             <span className="text-sm text-muted-foreground">to</span>
             <input
@@ -206,7 +231,7 @@ const TimeOffSection = ({ profile, onSaved }) => {
               aria-label="Away until"
               value={draft.endTime}
               onChange={change}
-              className={`${inputClass} w-auto`}
+              className={`${fieldClass} w-32`}
             />
           </div>
         )}
@@ -215,10 +240,15 @@ const TimeOffSection = ({ profile, onSaved }) => {
           name="reason"
           value={draft.reason}
           onChange={change}
+          aria-label="Reason"
           placeholder="Reason (optional, for your own reference)"
           maxLength={120}
-          className={`${inputClass} mt-4`}
+          className={`${fieldClass} mt-4 w-full`}
         />
+
+        {!draft.allDay && draft.startTime >= draft.endTime && (
+          <p className="mt-2 text-sm text-destructive">The end time must be after the start time.</p>
+        )}
 
         {/* what this period would cost, before it is committed to */}
         {valid && (
@@ -228,9 +258,7 @@ const TimeOffSection = ({ profile, onSaved }) => {
             )}
 
             {!conflicts.isLoading && clashing.length === 0 && (
-              <p className="text-sm text-muted-foreground">
-                Nothing booked in this period.
-              </p>
+              <p className="text-sm text-muted-foreground">Nothing booked in this period.</p>
             )}
 
             {!conflicts.isLoading && clashing.length > 0 && (
@@ -240,7 +268,7 @@ const TimeOffSection = ({ profile, onSaved }) => {
                   in this period
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  You can still save the time off. Anything you cancel here tells the patient.
+                  You can still add the time off. Anything you cancel here tells the patient.
                 </p>
 
                 <ul className="mt-3 grid gap-2">
@@ -272,53 +300,53 @@ const TimeOffSection = ({ profile, onSaved }) => {
           </div>
         )}
 
-        <Button className="mt-4 h-10 rounded-lg px-5" disabled={!valid} onClick={add}>
-          Add to list
+        <Button className="mt-4 h-10 rounded-lg px-5" disabled={!valid || saving} onClick={add}>
+          <Plus aria-hidden="true" />
+          {saving ? 'Saving...' : 'Add time off'}
         </Button>
       </section>
 
-      <section className="rounded-xl border border-border bg-card p-5">
-        <h2 className="mb-4 font-medium">Your time off</h2>
+      <ErrorBanner message={saveError} className="mb-4" />
+      {saved && <p className="mb-4 text-sm text-muted-foreground">Saved.</p>}
 
-        {periods.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nothing scheduled. Your normal week applies to every date.
-          </p>
-        ) : (
-          <ul className="grid gap-2">
-            {periods.map((period, index) => (
-              <li
-                key={index}
-                className="flex items-center gap-3 rounded-lg border border-border px-3.5 py-2.5"
+      <h3 className="mb-3 text-sm font-medium text-muted-foreground">Your time off</h3>
+
+      {periods.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-border bg-card px-5 py-8 text-center text-sm text-muted-foreground">
+          Nothing scheduled. Your normal week applies to every date.
+        </p>
+      ) : (
+        <ul className="grid gap-2">
+          {periods.map((period, index) => (
+            <li
+              key={index}
+              className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <CalendarOff className="size-4 text-primary" aria-hidden="true" />
+              </span>
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{describe(period)}</p>
+                {period.reason && (
+                  <p className="truncate text-xs text-muted-foreground">{period.reason}</p>
+                )}
+              </div>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove time off: ${describe(period)}`}
+                className="text-muted-foreground hover:text-destructive"
+                disabled={saving}
+                onClick={() => remove(index)}
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{describe(period)}</p>
-                  {period.reason && (
-                    <p className="truncate text-xs text-muted-foreground">{period.reason}</p>
-                  )}
-                </div>
-
-                <Button
-                  variant="ghost"
-                  className="h-8 rounded-lg px-3 text-xs text-destructive"
-                  onClick={() => remove(index)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <ErrorBanner message={saveError} className="mt-6" />
-
-      <div className="mt-6 flex items-center gap-4">
-        <Button className="h-11 rounded-lg px-6" disabled={saving} onClick={save}>
-          {saving ? 'Saving...' : 'Save time off'}
-        </Button>
-        {saved && <p className="text-sm text-muted-foreground">Saved.</p>}
-      </div>
+                <X aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 };

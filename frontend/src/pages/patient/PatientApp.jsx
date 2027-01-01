@@ -1,3 +1,4 @@
+import { CalendarDays, Search, Sparkles } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';
 import NotificationsPanel from '@/components/layout/NotificationsPanel';
 import { usePrefetch } from '@/hooks/usePrefetch';
@@ -16,11 +17,12 @@ const PatientApp = () => {
     {
       to: '/patient/appointments',
       label: 'My appointments',
+      icon: CalendarDays,
       prefetch: prefetch(patientAppointmentsQuery),
     },
-    { to: '/patient/doctors', label: 'Find doctors', prefetch: prefetch(doctorsOnArrival) },
+    { to: '/patient/doctors', label: 'Find doctors', icon: Search, prefetch: prefetch(doctorsOnArrival) },
     // the assistant has nothing to fetch: its history lives in component state
-    { to: '/patient/assistant', label: 'Assistant' },
+    { to: '/patient/assistant', label: 'Assistant', icon: Sparkles },
   ];
 
 

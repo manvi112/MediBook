@@ -75,7 +75,7 @@ const LandingPage = () => {
 
       <MeshGradient
         className="relative flex min-h-svh flex-col items-center justify-center gap-7 px-6 text-center"
-        colors={['var(--primary)', '#34d399', '#5eead4', '#a7f3d0']}
+        colors={['var(--primary)', 'var(--chart-1)', 'var(--chart-5)', 'var(--muted)']}
         points={5}
         softness={0.85}
         fade="bottom"
