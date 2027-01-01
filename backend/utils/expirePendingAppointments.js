@@ -2,8 +2,31 @@ import appointmentModel from '../models/appointment.js';
 import notificationModel from '../models/notification.js';
 import { PENDING_EXPIRY_HOURS, clinicNow } from './availableSlotsCheck.js';
 
+const releaseUnpaidHolds = async () => {
+  const lapsed = await appointmentModel
+    .find({ status: 'awaiting_payment', holdExpiresAt: { $lt: new Date() } })
+    .select('_id patient date startTime');
+
+  if (lapsed.length === 0) return;
+
+  await appointmentModel.updateMany(
+    { _id: { $in: lapsed.map(a => a._id) }, status: 'awaiting_payment' },
+    { $set: { status: 'expired' } },
+  );
+
+  await notificationModel.insertMany(
+    lapsed.map(a => ({
+      user: a.patient,
+      message: `Your booking for ${a.date.toDateString()} at ${a.startTime} was released because the payment was not completed`,
+      type: 'appointment_expired',
+    })),
+  );
+};
+
 export const expirePendingAppointments = async () => {
   try {
+    await releaseUnpaidHolds();
+
     const { date: today, minutes } = clinicNow();
 
     const startOfToday = new Date(`${today}T00:00:00.000Z`);

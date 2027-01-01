@@ -72,3 +72,53 @@ export const passwordReset = (name, resetUrl, expiryMinutes) => ({
     <p>If you did not ask for this, you can ignore this email - your password has not changed.</p>
   `
 });
+
+export const doctorApproved = (doctorName, loginUrl) => ({
+  subject: 'Your MediBook account is approved',
+  html: `
+    <h2>You're approved</h2>
+    <p>Hi Dr. ${doctorName}, your MediBook registration has been approved.</p>
+    <p>Log in to set your weekly availability. Patients can book you once your profile and schedule are complete.</p>
+    <p><a href="${loginUrl}">Log in to MediBook</a></p>
+  `
+});
+
+export const doctorRejected = (doctorName) => ({
+  subject: 'Your MediBook registration',
+  html: `
+    <h2>Registration not approved</h2>
+    <p>Hi Dr. ${doctorName}, your MediBook registration was not approved, and the account has been removed.</p>
+    <p>You are welcome to register again with updated details.</p>
+  `
+});
+
+export const appointmentAutoConfirmedDoctor = (patientName, date, startTime) => ({
+  subject: 'New Confirmed Appointment',
+  html: `
+    <h2>New Confirmed Appointment</h2>
+    <p><strong>${patientName}</strong> has booked and paid for an appointment.</p>
+    <p>Date: <strong>${date}</strong></p>
+    <p>Time: <strong>${startTime}</strong></p>
+    <p>It is already confirmed. Log in to MediBook to see the patient's details.</p>
+  `
+});
+
+
+export const latePaymentSlotTaken = (doctorName, date, startTime) => ({
+  subject: 'Your booking could not be completed',
+  html: `
+    <h2>Booking not completed</h2>
+    <p>Your payment for the appointment with <strong>Dr. ${doctorName}</strong> on <strong>${date}</strong> at <strong>${startTime}</strong> arrived after the slot was released, and it has since been booked by someone else.</p>
+    <p>Your payment will be refunded. Please log in to MediBook to book another slot.</p>
+  `
+});
+
+
+export const refundSentPatient = (patientName, rupees, date) => ({
+  subject: 'Your MediBook refund is on its way',
+  html: `
+    <h2>Refund sent</h2>
+    <p>Hi ${patientName}, we have refunded <strong>₹${rupees}</strong> for your cancelled appointment on <strong>${date}</strong>.</p>
+    <p>It goes back to the card, UPI account or bank you paid with, and can take 5-7 working days to show up.</p>
+  `
+});

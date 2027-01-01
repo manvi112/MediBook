@@ -14,6 +14,7 @@ export const updateDoctorProfileSchema = z
     city: z.string().trim().min(2).max(80).optional(),
     clinicAddress: z.string().trim().max(300).optional(),
     isOnline: z.boolean().optional(),
+    autoConfirm: z.boolean().optional(),
     phone: z.string().regex(/^\d{10}$/, 'Phone number must be exactly 10 digits').optional(),
   })
   .refine(data => Object.keys(data).length > 0, { message: 'No valid fields to update' });

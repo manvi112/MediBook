@@ -4,7 +4,12 @@ import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
 import { clinicNow } from '../utils/availableSlotsCheck.js';
 import sendEmail from '../utils/sendEmail.js';
-import { appointmentCancelledAccountClosed } from '../utils/emailTemplates.js';
+import { LIVE_STATUSES } from '../utils/appointmentStatus.js';
+import {
+  appointmentCancelledAccountClosed,
+  doctorApproved,
+  doctorRejected,
+} from '../utils/emailTemplates.js';
 
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 
@@ -56,11 +61,20 @@ export const approveDoctor = async (req, res) => {
   doctor.isApproved = true;
   await doctor.save();
 
+  await notificationModel.create({
+    user: doctor.user._id,
+    message: 'Your account has been approved. Set your weekly availability so patients can book you.',
+    type: 'account_approved',
+  });
+  // not awaited: sendEmail logs and swallows its own failures, and the admin
+  // should not wait for the SMTP handshake
+  sendEmail({ to: doctor.user.email, ...doctorApproved(doctor.user.name, `${process.env.CLIENT_URL}/login`) });
+
   res.status(200).json({ success: true, doctor });
 };
 
 export const rejectDoctor = async (req, res) => {
-  const doctor = await doctorProfileModel.findById(req.params.id).populate('user', 'isActive');
+  const doctor = await doctorProfileModel.findById(req.params.id).populate('user', 'name email isActive');
   if (!doctor) {
     return res.status(404).json({ success: false, message: 'Doctor not found' });
   }
@@ -91,8 +105,12 @@ export const rejectDoctor = async (req, res) => {
     });
   }
 
+  const { name, email } = doctor.user ?? {};
+
   await doctorProfileModel.findByIdAndDelete(doctor._id);
   if (userId) await userModel.findByIdAndDelete(userId);
+
+  if (email) sendEmail({ to: email, ...doctorRejected(name) });
 
   res.status(200).json({ success: true, message: 'Doctor rejected successfully' });
 };
@@ -124,7 +142,7 @@ const cancelUpcomingFor = async (user) => {
   const upcoming = await appointmentModel
     .find({
       [side]: user._id,
-      status: { $in: ['pending', 'confirmed'] },
+      status: { $in: LIVE_STATUSES },
       $or: [
         { date: { $gt: startOfToday } },
         { date: startOfToday, startTime: { $gte: nowTime } },
@@ -136,7 +154,11 @@ const cancelUpcomingFor = async (user) => {
 
   await appointmentModel.updateMany(
     { _id: { $in: upcoming.map(a => a._id) } },
-    { $set: { status: 'cancelled' } },
+    { $set: { status: 'cancelled', cancelledBy: 'admin' } },
+  );
+  await appointmentModel.updateMany(
+    { _id: { $in: upcoming.map(a => a._id) }, paymentStatus: 'paid' },
+    [{ $set: { refundDue: true, 'refund.amount': '$payment.amount' } }],
   );
 
   const closedName = side === 'doctor' ? `Dr. ${user.name}` : user.name;

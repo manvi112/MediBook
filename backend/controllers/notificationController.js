@@ -34,3 +34,12 @@ export const markAsRead = async (req, res) => {
 
   res.status(200).json({ success: true, notification });
 };
+
+export const markAllAsRead = async (req, res) => {
+  const result = await notificationModel.updateMany(
+    { user: req.session.userId, isRead: false },
+    { $set: { isRead: true } }
+  );
+
+  res.status(200).json({ success: true, updated: result.modifiedCount });
+};

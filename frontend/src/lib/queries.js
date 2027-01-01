@@ -4,6 +4,7 @@ import * as doctorsApi from '@/api/doctors';
 import * as patientApi from '@/api/patient';
 import * as notificationsApi from '@/api/notifications';
 import * as adminApi from '@/api/admin';
+import * as paymentsApi from '@/api/payments';
 
 
 export const EMPTY_DOCTOR_FILTERS = { name: '', specialization: '', city: '' };
@@ -63,3 +64,8 @@ export const adminPendingDoctorsQuery = (page, limit = 20) => ({
   queryKey: queryKeys.admin.pendingDoctors(page, limit),
   queryFn: () => adminApi.pendingDoctors({ page, limit }),
 });
+
+export const doctorRefundsQuery = {
+  queryKey: queryKeys.appointments.refunds,
+  queryFn: () => paymentsApi.listRefunds(),
+};

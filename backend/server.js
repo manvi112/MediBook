@@ -17,6 +17,8 @@ import adminRouter from './routes/adminRoutes.js';
 import patientRouter from './routes/patientRoutes.js';
 import notificationRouter from './routes/notificationRoutes.js';
 import chatRouter from './routes/chatRoutes.js';
+import paymentRouter from './routes/paymentRoutes.js';
+import { razorpayWebhook } from './controllers/paymentController.js';
 
 
 const app = express();
@@ -35,6 +37,8 @@ app.use(cors({
   origin: process.env.CLIENT_URL,
   credentials: true,
 }));
+app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '1mb' }), razorpayWebhook);
+
 app.use(express.json());
 
 if (process.env.NODE_ENV !== 'production') {
@@ -51,6 +55,7 @@ app.use('/api/appointments', appointmentRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/notifications', notificationRouter);
 app.use('/api/chat', chatRouter);
+app.use('/api/payments', paymentRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok' });

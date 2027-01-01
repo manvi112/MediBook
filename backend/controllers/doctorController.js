@@ -6,6 +6,7 @@ import { expirePendingAppointments } from '../utils/expirePendingAppointments.js
 import { completeProfileFilter } from '../utils/doctorVisibility.js';
 import userModel from '../models/user.js';
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
+import { LIVE_STATUSES } from '../utils/appointmentStatus.js';
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -142,7 +143,7 @@ export const getTimeOffConflicts = async (req, res) => {
       doctor: req.session.userId,
       date: { $gte: new Date(startDate), $lte: new Date(endDate) },
       // settled appointments cannot clash with anything
-      status: { $in: ['pending', 'confirmed'] },
+      status: { $in: LIVE_STATUSES },
     })
     .populate('patient', 'name email phone')
     .sort({ date: 1, startTime: 1 });
@@ -177,12 +178,12 @@ export const getDoctorProfile = async (req, res) => {
 export const getMyPatients = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
 
-  // one row per patient who has a non-cancelled appointment with this doctor
+  // One row per patient with at least one real appointment with this doctor.
   const [result] = await appointmentModel.aggregate([
     {
       $match: {
         doctor: new mongoose.Types.ObjectId(req.session.userId),
-        status: { $ne: 'cancelled' },
+        status: { $nin: ['cancelled', 'expired', 'awaiting_payment'] },
       },
     },
     {

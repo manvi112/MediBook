@@ -13,6 +13,7 @@ import Profile from './pages/patient/Profile';
 import DoctorApp from './pages/doctor/DoctorApp';
 import DoctorAppointments from './pages/doctor/DoctorAppointments';
 import DoctorPatients from './pages/doctor/DoctorPatients';
+import DoctorRefunds from './pages/doctor/DoctorRefunds';
 import Availability from './pages/doctor/Availability';
 import DoctorProfile from './pages/doctor/DoctorProfile';
 import Assistant from './pages/shared/Assistant';
@@ -45,6 +46,7 @@ const App = () => (
         <Route index element={<Navigate to="appointments" replace />} />
         <Route path="appointments" element={<DoctorAppointments />} />
         <Route path="patients" element={<DoctorPatients />} />
+        <Route path="refunds" element={<DoctorRefunds />} />
         <Route path="availability" element={<Availability />} />
         <Route path="assistant" element={<Assistant />} />
         <Route path="profile" element={<DoctorProfile />} />

@@ -3,6 +3,7 @@ export const queryKeys = {
     all: ['appointments'],
     patient: ['appointments', 'patient'],
     doctor: ['appointments', 'doctor'],
+    refunds: ['appointments', 'refunds'],
   },
 
   doctors: {

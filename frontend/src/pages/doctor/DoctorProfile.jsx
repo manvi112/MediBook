@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import Field from '@/components/common/Field';
 import PageHeader from '@/components/common/PageHeader';
@@ -41,7 +42,31 @@ const DoctorProfile = () => {
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const [autoConfirm, setAutoConfirm] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [switchError, setSwitchError] = useState('');
+
   const profile = data?.profile;
+
+  useEffect(() => {
+    if (profile) setAutoConfirm(Boolean(profile.autoConfirm));
+  }, [profile]);
+
+  const changeAutoConfirm = async (next) => {
+    setAutoConfirm(next); // flip at once, put back if saving fails
+    setSwitching(true);
+    setSwitchError('');
+
+    try {
+      await doctorsApi.updateMyProfile({ autoConfirm: next });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
+    } catch (err) {
+      setAutoConfirm(!next);
+      setSwitchError(err.message);
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   useEffect(() => {
     if (!profile) return;
@@ -155,6 +180,36 @@ const DoctorProfile = () => {
         </aside>
 
         <form onSubmit={save}>
+          <section className="mb-6 rounded-xl border border-border bg-card p-5">
+            <h2 className="mb-4 font-medium">How bookings work</h2>
+
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <label htmlFor="autoConfirm" className="text-sm font-medium">
+                  Confirm bookings automatically
+                </label>
+                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                  {autoConfirm
+                    ? Number(profile?.consultationFee) > 0
+                      ? "Patients pay your consultation fee when they book, and the appointment is confirmed at once. You don't approve requests."
+                      : 'Your consultation is free, so bookings are confirmed at once without payment.'
+                    : 'You confirm each request yourself. Patients pay after the visit, online or at your clinic.'}
+                </p>
+              </div>
+              {/* the theme's input colour is nearly white, so the off state
+                  disappeared against the card; a grey track keeps it visible */}
+              <Switch
+                id="autoConfirm"
+                className="data-unchecked:bg-muted-foreground/40 dark:data-unchecked:bg-muted-foreground/40"
+                checked={autoConfirm}
+                onCheckedChange={changeAutoConfirm}
+                disabled={switching}
+              />
+            </div>
+
+            <ErrorBanner message={switchError} className="mt-4" />
+          </section>
+
           <section className="mb-6 rounded-xl border border-border bg-card p-5">
             <h2 className="mb-4 font-medium">Practice</h2>
 

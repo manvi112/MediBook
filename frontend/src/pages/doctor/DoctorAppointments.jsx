@@ -15,12 +15,14 @@ import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import StatusBadge from '@/components/common/StatusBadge';
+import PaymentStatus from '@/components/common/PaymentStatus';
+import * as paymentsApi from '@/api/payments';
 import { CardGridSkeleton, RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { doctorAppointmentsQuery } from '@/lib/queries';
-import { canMarkDone } from '@/lib/appointmentRules';
+import { cancelDescription, canMarkDone, canMarkPaidAtClinic } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, todayIso } from '@/utils/date';
 
 const byDate = (a, b) =>
@@ -79,6 +81,12 @@ const DoctorAppointments = () => {
     )
     .sort((a, b) => byDate(b, a));
 
+  const nothingAtAll =
+    needsResponse.length === 0 &&
+    todaysSchedule.length === 0 &&
+    upcomingLater.length === 0 &&
+    past.length === 0;
+
   const setStatus = async (id, status) => {
     setBusyId(id);
     setActionError('');
@@ -93,6 +101,35 @@ const DoctorAppointments = () => {
       setBusyId(null);
     }
   };
+
+  // the patient paid at reception: record it so the app shows it as paid
+  const markPaid = async (id) => {
+    setBusyId(id);
+    setActionError('');
+
+    try {
+      await paymentsApi.markPaidAtClinic(id);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const markPaidButton = (appointment) =>
+    canMarkPaidAtClinic(appointment) ? (
+      <ConfirmButton
+        label="Mark paid"
+        confirmLabel="Yes, mark paid"
+        pendingLabel="Working..."
+        title="Mark this visit as paid?"
+        description={`Only if the patient paid the ₹${appointment.doctorSnapshot?.consultationFee} fee at your clinic. They will no longer be asked to pay online.`}
+        tone="positive"
+        pending={busyId === appointment._id}
+        onConfirm={() => markPaid(appointment._id)}
+      />
+    ) : null;
 
   const actionsFor = (appointment) => {
     const busy = busyId === appointment._id;
@@ -127,6 +164,7 @@ const DoctorAppointments = () => {
       <div className="flex items-center gap-1.5">
         {/* an appointment is not done until it has happened; before then the
             only thing left to offer is calling it off */}
+        {markPaidButton(appointment)}
         {canMarkDone(appointment) && (
         <ConfirmButton
           label="Mark done"
@@ -143,7 +181,7 @@ const DoctorAppointments = () => {
           label="Cancel"
           confirmLabel="Yes, cancel"
           title="Cancel this appointment?"
-          description="The patient is notified and the slot is freed for someone else."
+          description={cancelDescription(appointment, 'doctor')}
           pending={busy}
           onConfirm={() => setStatus(appointment._id, 'cancelled')}
         />
@@ -174,19 +212,23 @@ const DoctorAppointments = () => {
         </div>
       )}
 
-      {!loading && !error && (
+      {/* only sections that have something in them are shown; with nothing in
+          any of them, one empty state stands in for the whole page */}
+      {!loading && !error && nothingAtAll && (
+        <EmptyState
+          title="No appointments yet"
+          body="When patients book with you, their requests and appointments show up here."
+        />
+      )}
+
+      {!loading && !error && !nothingAtAll && (
         <div className="grid gap-10">
+          {needsResponse.length > 0 && (
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted-foreground">
               Needs your response
             </h2>
 
-            {needsResponse.length === 0 ? (
-              <EmptyState
-                title="Nothing waiting on you"
-                body="New booking requests land here for you to accept or decline."
-              />
-            ) : (
               <div className="grid gap-4">
                 {needsResponse.map(appointment => (
                   <AppointmentCard
@@ -198,9 +240,10 @@ const DoctorAppointments = () => {
                   />
                 ))}
               </div>
-            )}
           </section>
+          )}
 
+          {todaysSchedule.length > 0 && (
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted-foreground">
               Today&rsquo;s schedule
@@ -209,29 +252,19 @@ const DoctorAppointments = () => {
             <Card className="gap-0 rounded-[14px] p-5">
               <p className="mb-4 text-sm font-semibold">{formatDate(today)}</p>
 
-              {todaysSchedule.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  Nothing booked for today.
-                </p>
-              ) : (
                 <ul className="grid gap-2">
                   {todaysSchedule.map(appointment => (
                     <ScheduleRow key={appointment._id} appointment={appointment} />
                   ))}
                 </ul>
-              )}
             </Card>
           </section>
+          )}
 
+          {upcomingLater.length > 0 && (
           <section>
             <h2 className="mb-4 text-sm font-medium text-muted-foreground">Upcoming</h2>
 
-            {upcomingLater.length === 0 ? (
-              <EmptyState
-                title="Nothing booked beyond today"
-                body="Confirmed appointments for later dates will show up here."
-              />
-            ) : (
               <div className="grid gap-4">
                 {upcomingLater.map(appointment => (
                   <AppointmentCard
@@ -242,8 +275,8 @@ const DoctorAppointments = () => {
                   />
                 ))}
               </div>
-            )}
           </section>
+          )}
 
           {past.length > 0 && (
             <section>
@@ -281,13 +314,18 @@ const DoctorAppointments = () => {
                         </TableCell>
 
                         <TableCell>
-                          <StatusBadge status={appointment.status} />
+                          <div className="flex flex-col items-start gap-1">
+                            <StatusBadge status={appointment.status} />
+                            <PaymentStatus appointment={appointment} className="text-xs" />
+                          </div>
                         </TableCell>
 
                         <TableCell className="text-right">
                           {appointment.status === 'confirmed' ? (
                             <div className="flex justify-end">{actionsFor(appointment)}</div>
-                          ) : null}
+                          ) : (
+                            <div className="flex justify-end">{markPaidButton(appointment)}</div>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

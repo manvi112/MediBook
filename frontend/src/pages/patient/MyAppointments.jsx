@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { CalendarDays, History, Hourglass } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,12 +17,14 @@ import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
 import Pagination from '@/components/common/Pagination';
 import StatusBadge from '@/components/common/StatusBadge';
+import PaymentStatus from '@/components/common/PaymentStatus';
+import { usePayAppointment } from '@/hooks/usePayAppointment';
 import { RowListSkeleton } from '@/components/common/ListSkeletons';
 import * as appointmentsApi from '@/api/appointments';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { patientAppointmentsQuery } from '@/lib/queries';
-import { canPatientCancel } from '@/lib/appointmentRules';
+import { cancelDescription, canPatientCancel, canPayNow } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, isUpcoming, relativeDay } from '@/utils/date';
 
 const StatTile = ({ icon: Icon, value, label, loading }) => (
@@ -48,6 +50,27 @@ const MyAppointments = () => {
   const [cancelError, setCancelError] = useState('');
   const [pastPage, setPastPage] = useState(1);
   const [pastPerPage, setPastPerPage] = useState(10);
+
+  const { pay, payingId, payError } = usePayAppointment();
+
+  const location = useLocation();
+  const [notice, setNotice] = useState(location.state?.notice ?? null);
+
+  const payFor = async (appointment) => {
+    setNotice(null);
+    const outcome = await pay(appointment._id, {
+      description: `Consultation with ${appointment.doctor?.name ?? 'your doctor'}`,
+    });
+    if (outcome === 'paid') {
+      setNotice({
+        tone: 'info',
+        text: appointment.status === 'completed' ? 'Paid. Thank you.' : 'Paid. Your appointment is confirmed.',
+      });
+    }
+  };
+
+  const holdUntil = (appointment) =>
+    new Date(appointment.holdExpiresAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
 
   const appointments = data?.appointments ?? [];
   const upcoming = appointments
@@ -118,6 +141,13 @@ const MyAppointments = () => {
 
       <ErrorBanner message={!loading ? error?.message : ''} />
       <ErrorBanner message={cancelError} className="mb-4" />
+      <ErrorBanner message={payError} className="mb-4" />
+      {notice?.tone === 'error' && <ErrorBanner message={notice.text} className="mb-4" />}
+      {notice?.tone === 'info' && (
+        <p role="status" className="mb-4 rounded-xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm">
+          {notice.text}
+        </p>
+      )}
 
       {loading && (
         <div className="grid gap-10">
@@ -160,13 +190,37 @@ const MyAppointments = () => {
                     viewer="patient"
                     highlight={index === 0}
                     actions={
-                      canPatientCancel(appointment) ? (
+                      appointment.status === 'awaiting_payment' ? (
+                        <div className="flex flex-col items-end gap-1.5">
+                          {canPayNow(appointment) && (
+                            <Button
+                              className="h-9 rounded-lg px-4"
+                              disabled={payingId === appointment._id}
+                              onClick={() => payFor(appointment)}
+                            >
+                              {payingId === appointment._id ? 'Opening...' : 'Pay now'}
+                            </Button>
+                          )}
+                          <p className="text-right text-xs text-muted-foreground">
+                            Held until {holdUntil(appointment)}
+                          </p>
+                          <ConfirmButton
+                            label="Cancel"
+                            confirmLabel="Yes, cancel"
+                            pendingLabel="Cancelling..."
+                            title="Cancel this booking?"
+                            description="Nothing has been paid, and the slot goes back up for anyone else to book."
+                            pending={cancellingId === appointment._id}
+                            onConfirm={() => cancel(appointment._id)}
+                          />
+                        </div>
+                      ) : canPatientCancel(appointment) ? (
                       <ConfirmButton
                         label="Cancel"
                         confirmLabel="Yes, cancel"
                         pendingLabel="Cancelling..."
                         title="Cancel this appointment?"
-                        description="The doctor is told, and the slot goes back up for anyone else to book. You can book again, but this time may be gone."
+                        description={cancelDescription(appointment, 'patient')}
                         pending={cancellingId === appointment._id}
                         onConfirm={() => cancel(appointment._id)}
                       />
@@ -200,6 +254,7 @@ const MyAppointments = () => {
                       <TableHead className="w-28">Time</TableHead>
                       <TableHead className="hidden w-20 text-right md:table-cell">Fee</TableHead>
                       <TableHead className="w-28 text-right">Status</TableHead>
+                      <TableHead className="w-32 text-right">Payment</TableHead>
                     </TableRow>
                   </TableHeader>
 
@@ -230,6 +285,22 @@ const MyAppointments = () => {
 
                         <TableCell className="text-right">
                           <StatusBadge status={appointment.status} />
+                        </TableCell>
+
+                        {/* a finished, unpaid visit can be paid from here */}
+                        <TableCell className="text-right">
+                          {canPayNow(appointment) ? (
+                            <Button
+                              size="sm"
+                              className="rounded-lg"
+                              disabled={payingId === appointment._id}
+                              onClick={() => payFor(appointment)}
+                            >
+                              {payingId === appointment._id ? 'Opening...' : `Pay ₹${appointment.doctorSnapshot.consultationFee}`}
+                            </Button>
+                          ) : (
+                            <PaymentStatus appointment={appointment} />
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}

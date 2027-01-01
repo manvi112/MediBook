@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Clock, MapPin, Phone, Wallet } from 'lucide-react';
 import StatusBadge from '@/components/common/StatusBadge';
+import PaymentStatus from '@/components/common/PaymentStatus';
 import { dateParts, durationMinutes, formatTime } from '@/utils/date';
 import { genderLabel } from '@/lib/patientFields';
 
@@ -114,6 +115,8 @@ const AppointmentCard = ({ appointment, viewer = 'patient', actions = null, high
               {doctorSnapshot.consultationFee}
             </span>
           )}
+
+          <PaymentStatus appointment={appointment} />
 
           {person?.phone && (
             <span className="flex items-center gap-1.5">

@@ -21,6 +21,7 @@ import Spinner from '@/components/common/Spinner';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
 import { queryKeys } from '@/lib/queryKeys';
+import { usePayAppointment } from '@/hooks/usePayAppointment';
 import {
   addDays,
   dateFromIso,
@@ -60,6 +61,7 @@ const BookAppointment = () => {
   const [reason, setReason] = useState('');
   const [booking, setBooking] = useState(false);
   const [bookError, setBookError] = useState('');
+  const { pay } = usePayAppointment();
 
   const doctorQuery = useQuery({
     queryKey: queryKeys.doctors.byId(doctorId),
@@ -105,7 +107,7 @@ const BookAppointment = () => {
     setBookError('');
 
     try {
-      await appointmentsApi.book({
+      const result = await appointmentsApi.book({
         doctorId,
         date,
         startTime: slot,
@@ -114,6 +116,26 @@ const BookAppointment = () => {
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.doctors.slots(doctorId, date) });
+
+      if (result.payment) {
+        const outcome = await pay(result.appointment._id, {
+          payment: result.payment,
+          description: `Consultation with ${doctor.user?.name ?? 'your doctor'}`,
+        });
+
+        navigate('/patient/appointments', {
+          state: {
+            notice:
+              outcome === 'paid'
+                ? { tone: 'info', text: 'Paid. Your appointment is confirmed.' }
+                : {
+                    tone: outcome === 'failed' ? 'error' : 'info',
+                    text: 'Your payment was not completed. The slot is held for a few minutes: tap Pay now to finish, or cancel it.',
+                  },
+          },
+        });
+        return;
+      }
 
       navigate('/patient/appointments');
     } catch (err) {
@@ -155,6 +177,9 @@ const BookAppointment = () => {
   }
 
   const name = doctor.user?.name ?? 'Doctor';
+
+  const fee = doctor.consultationFee ?? 0;
+  const payNow = Boolean(doctor.autoConfirm) && fee > 0;
   const groups = ['Morning', 'Afternoon', 'Evening']
     .map(part => [part, slots.filter(time => partOfDay(time) === part)])
     .filter(([, times]) => times.length > 0);
@@ -333,6 +358,15 @@ const BookAppointment = () => {
             </div>
           )}
 
+          {/* how this doctor's bookings work, so the button below is no surprise */}
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            {payNow
+              ? 'You pay now, and the appointment is confirmed as soon as the payment goes through.'
+              : doctor.autoConfirm
+                ? 'Free consultation. Your appointment is confirmed straight away.'
+                : 'The doctor confirms your request. You pay after the visit, online or at the clinic.'}
+          </p>
+
           <div className="mt-5">
             <label htmlFor="reason" className="mb-1.5 block text-sm font-medium">
               Reason for the visit
@@ -355,7 +389,15 @@ const BookAppointment = () => {
             disabled={!slot || booking}
             onClick={book}
           >
-            {booking ? 'Booking...' : 'Confirm booking'}
+            {booking
+              ? payNow
+                ? 'Opening payment...'
+                : 'Booking...'
+              : payNow
+                ? `Pay ₹${fee} and book`
+                : doctor.autoConfirm
+                  ? 'Book appointment'
+                  : 'Request appointment'}
           </Button>
 
           <Button

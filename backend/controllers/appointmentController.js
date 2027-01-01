@@ -12,6 +12,9 @@ import {
   minutesUntil,
 } from '../utils/availableSlotsCheck.js';
 import { expirePendingAppointments } from '../utils/expirePendingAppointments.js';
+import { LIVE_STATUSES, PAYMENT_HOLD_MINUTES } from '../utils/appointmentStatus.js';
+import { checkoutDetails, ensureOrder, markRefundOwed } from '../utils/payments.js';
+import { isRazorpayConfigured } from '../utils/razorpay.js';
 
 import notificationModel from '../models/notification.js';
 import userModel from '../models/user.js';
@@ -23,6 +26,7 @@ import {
   appointmentCancelledPatient,
   appointmentCancelledDoctor,
   appointmentCompletedPatient,
+  appointmentAutoConfirmedDoctor,
 } from '../utils/emailTemplates.js';
 
 // Attaches the doctor's CURRENT clinic location to each appointment, because an
@@ -32,11 +36,12 @@ import {
 // appointment itself as doctorSnapshot, taken when it was booked. The address is
 // the opposite case, where the patient wants today's value, because that is where
 // they actually have to go.
-// the two statuses that still describe an appointment that is going to happen;
-// the same pair the partial unique index treats as live
-const ACTIVE_STATUSES = ['pending', 'confirmed'];
+// Doctors never see awaiting_payment bookings: until the patient pays, it is a
+// hold on the slot, not an appointment. Patients see all three live statuses,
+// so an unpaid hold shows up with its Pay button.
+const DOCTOR_LIVE_STATUSES = ['pending', 'confirmed'];
 
-const applyUpcoming = (filter, query) => {
+const applyUpcoming = (filter, query, liveStatuses = LIVE_STATUSES) => {
   if (query.upcoming !== 'true') return { date: -1 };
 
   const { date: today, minutes } = clinicNow();
@@ -49,7 +54,7 @@ const applyUpcoming = (filter, query) => {
   ];
 
   if (!query.status) {
-    filter.status = { $in: ACTIVE_STATUSES };
+    filter.status = { $in: liveStatuses };
   }
 
   return { date: 1, startTime: 1 };
@@ -68,7 +73,7 @@ const withPatientInfo = async (appointments, doctorId) => {
         $match: {
           doctor: new mongoose.Types.ObjectId(String(doctorId)),
           patient: { $in: patientIds },
-          status: { $nin: ['cancelled', 'expired'] },
+          status: { $nin: ['cancelled', 'expired', 'awaiting_payment'] },
         },
       },
       { $group: { _id: '$patient', count: { $sum: 1 } } },
@@ -135,7 +140,7 @@ export const bookAppointment = async (req, res) => {
     patient: req.session.userId,
     doctor: doctorId,
     date: new Date(date),
-    status: { $in: ['pending', 'confirmed'] },
+    status: { $in: LIVE_STATUSES },
   });
   if (alreadyBooked) {
     return res.status(409).json({
@@ -162,9 +167,20 @@ export const bookAppointment = async (req, res) => {
   const endMin = (endTotal % 60).toString().padStart(2, '0');
   const endTime = `${endHour}:${endMin}`;
 
+  const fee = doctor.consultationFee ?? 0;
+  const payNow = doctor.autoConfirm && fee > 0;
+
+  if (payNow && !isRazorpayConfigured()) {
+    return res.status(503).json({ success: false, message: 'Online payments are not available right now. Please try again later.' });
+  }
+
+  const status = payNow ? 'awaiting_payment' : doctor.autoConfirm ? 'confirmed' : 'pending';
+
   let appointment;
   try {
     appointment = await appointmentModel.create({
+      status,
+      holdExpiresAt: payNow ? new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60 * 1000) : undefined,
       patient: req.session.userId,
       doctor: doctorId,
       date: new Date(date),
@@ -178,11 +194,31 @@ export const bookAppointment = async (req, res) => {
       },
     });
   } catch (error) {
-    // the partial unique index on {doctor, date, startTime} rejected a second booking
     if (error.code === 11000) {
+      if (error.keyPattern?.patient) {
+        return res.status(409).json({
+          success: false,
+          message: 'You already have an appointment with this doctor on that date',
+        });
+      }
       return res.status(409).json({ success: false, message: 'This slot was just booked by someone else' });
     }
     throw error;
+  }
+
+  if (payNow) {
+    try {
+      const order = await ensureOrder(appointment);
+      return res.status(201).json({
+        success: true,
+        appointment,
+        payment: checkoutDetails(appointment, order),
+      });
+    } catch (error) {
+      await appointmentModel.deleteOne({ _id: appointment._id });
+      console.error('Could not create Razorpay order:', error.message);
+      return res.status(502).json({ success: false, message: 'Could not start the payment. Please try again.' });
+    }
   }
 
   const [patient, doctorUser] = await Promise.all([
@@ -190,15 +226,21 @@ export const bookAppointment = async (req, res) => {
     userModel.findById(doctorId).select('name email'),
   ]);
 
+  const confirmedNow = status === 'confirmed';
+
   await notificationModel.create({
     user: doctorId,
-    message: `New appointment request from ${patient.name} on ${date} at ${startTime}`,
+    message: confirmedNow
+      ? `New confirmed appointment with ${patient.name} on ${date} at ${startTime}`
+      : `New appointment request from ${patient.name} on ${date} at ${startTime}`,
     type: 'appointment_booked',
   });
 
   // not awaited: sendEmail logs and swallows its own failures, and the patient
   // should not wait for Gmail's SMTP handshake before getting a response
-  const template = appointmentBookedDoctor(patient.name, date, startTime);
+  const template = confirmedNow
+    ? appointmentAutoConfirmedDoctor(patient.name, date, startTime)
+    : appointmentBookedDoctor(patient.name, date, startTime);
   sendEmail({ to: doctorUser.email, ...template });
 
   res.status(201).json({ success: true, appointment });
@@ -237,13 +279,13 @@ export const getDoctorAppointments = async (req, res) => {
   const { page, limit, skip } = getPagination(req.query);
   await expirePendingAppointments();
 
-  const filter = { doctor: req.session.userId };
+  const filter = { doctor: req.session.userId, status: { $ne: 'awaiting_payment' } };
 
   if (req.query.status) {
     filter.status = req.query.status;
   }
 
-  const sort = applyUpcoming(filter, req.query);
+  const sort = applyUpcoming(filter, req.query, DOCTOR_LIVE_STATUSES);
 
   const [appointments, total] = await Promise.all([
     appointmentModel.find(filter)
@@ -281,6 +323,10 @@ export const updateAppointmentStatus = async (req, res) => {
     return res.status(400).json({ success: false, message: 'Cannot update this appointment' });
   }
 
+  if (role === 'doctor' && appointment.status === 'awaiting_payment') {
+    return res.status(400).json({ success: false, message: "This booking is waiting for the patient's payment" });
+  }
+
   if (role === 'patient' && status !== 'cancelled') {
     return res.status(403).json({ success: false, message: 'Patients can only cancel appointments' });
   }
@@ -312,6 +358,11 @@ export const updateAppointmentStatus = async (req, res) => {
   }
 
   appointment.status = status;
+
+  if (status === 'cancelled') {
+    appointment.cancelledBy = role;
+    if (appointment.paymentStatus === 'paid') markRefundOwed(appointment, role);
+  }
   await appointment.save();
 
   const [patient, doctor] = await Promise.all([

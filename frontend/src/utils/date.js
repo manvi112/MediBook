@@ -52,7 +52,7 @@ export const formatTime = (hhmm) => {
 
 
 export const isUpcoming = (appointment) => {
-  if (!['pending', 'confirmed'].includes(appointment.status)) return false;
+  if (!['awaiting_payment', 'pending', 'confirmed'].includes(appointment.status)) return false;
 
   const date = appointment.date.slice(0, 10);
   const today = todayIso();

@@ -1,4 +1,5 @@
 const STYLES = {
+  awaiting_payment: 'bg-chart-4/25 text-foreground',
   pending: 'bg-muted text-muted-foreground',
   confirmed: 'bg-primary/25 text-foreground',
   cancelled: 'bg-destructive/10 text-destructive',
@@ -7,6 +8,7 @@ const STYLES = {
 };
 
 const LABELS = {
+  awaiting_payment: 'Awaiting payment',
   pending: 'Awaiting confirmation',
   confirmed: 'Confirmed',
   cancelled: 'Cancelled',

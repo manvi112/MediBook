@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { RowListSkeleton } from '@/components/common/ListSkeletons';
+import ErrorBanner from '@/components/common/ErrorBanner';
 import * as notificationsApi from '@/api/notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
@@ -11,6 +12,7 @@ import { timeAgo } from '@/utils/date';
 const NotificationDrawer = ({ open, onClose }) => {
   const [busyId, setBusyId] = useState(null);
   const [markingAll, setMarkingAll] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   const queryClient = useQueryClient();
 
@@ -45,10 +47,12 @@ const NotificationDrawer = ({ open, onClose }) => {
 
   const markRead = async (id) => {
     setBusyId(id);
+    setActionError('');
     try {
       await notificationsApi.markAsRead(id);
       await refresh();
-    } catch {
+    } catch (err) {
+      setActionError(err.message || 'Could not mark this notification as read.');
     } finally {
       setBusyId(null);
     }
@@ -56,12 +60,12 @@ const NotificationDrawer = ({ open, onClose }) => {
 
   const markAllRead = async () => {
     setMarkingAll(true);
+    setActionError('');
     try {
-      await Promise.all(
-        notifications.filter(n => !n.isRead).map(n => notificationsApi.markAsRead(n._id)),
-      );
+      await notificationsApi.markAllAsRead();
       await refresh();
-    } catch {
+    } catch (err) {
+      setActionError(err.message || 'Could not mark your notifications as read.');
     } finally {
       setMarkingAll(false);
     }
@@ -125,6 +129,8 @@ const NotificationDrawer = ({ open, onClose }) => {
 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {loading && <RowListSkeleton count={4} />}
+
+          {actionError && <ErrorBanner message={actionError} className="mb-3" />}
 
           {!loading && error && (
             <p className="rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">

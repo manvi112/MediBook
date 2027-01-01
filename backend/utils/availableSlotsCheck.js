@@ -1,4 +1,5 @@
 import appointmentModel from '../models/appointment.js';
+import { LIVE_STATUSES } from './appointmentStatus.js';
 
 const toMinutes = (time) => {
   const [hours, mins] = time.split(':').map(Number);
@@ -137,7 +138,7 @@ export const availableSlotsCheck = async (doctor, date) => {
   const bookedAppointments = await appointmentModel.find({
     doctor: doctor.user,
     date: selectedDate,
-    status: { $in: ['pending', 'confirmed'] },
+    status: { $in: LIVE_STATUSES },
   });
 
   const bookedRanges = bookedAppointments.map(a => [toMinutes(a.startTime), toMinutes(a.endTime)]);
