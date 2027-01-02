@@ -12,6 +12,9 @@ import { myDoctorProfileQuery } from '@/lib/queries';
 import { useAuth } from '@/context/useAuth';
 import { splitError } from '@/utils/form';
 import { missingProfileFields } from '@/utils/doctorProfile';
+import { useToast } from '@/context/useToast';
+
+const BIO_MAX = 200;
 
 const EMPTY = {
   phone: '',
@@ -31,6 +34,7 @@ const bookingStateOf = (profile, missing) => {
 };
 
 const DoctorProfile = () => {
+  const toast = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -39,7 +43,6 @@ const DoctorProfile = () => {
   const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState('');
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [autoConfirm, setAutoConfirm] = useState(false);
@@ -60,6 +63,7 @@ const DoctorProfile = () => {
     try {
       await doctorsApi.updateMyProfile({ autoConfirm: next });
       await queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
+      toast.success(next ? 'Bookings will be confirmed automatically' : 'You will confirm each booking yourself');
     } catch (err) {
       setAutoConfirm(!next);
       setSwitchError(err.message);
@@ -86,7 +90,6 @@ const DoctorProfile = () => {
   const change = (event) => {
     const { name, value } = event.target;
     setForm(current => ({ ...current, [name]: value }));
-    setSaved(false);
   };
 
   const save = async (event) => {
@@ -94,7 +97,6 @@ const DoctorProfile = () => {
     setSaving(true);
     setFieldErrors({});
     setBanner('');
-    setSaved(false);
 
     const payload = Object.fromEntries(
       Object.entries(form).filter(([, value]) => value !== '' && value !== null),
@@ -103,7 +105,7 @@ const DoctorProfile = () => {
     try {
       await doctorsApi.updateMyProfile(payload);
       await queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
-      setSaved(true);
+      toast.success('Profile saved');
     } catch (err) {
       const split = splitError(err);
       setFieldErrors(split.fields);
@@ -154,24 +156,25 @@ const DoctorProfile = () => {
 
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-3 text-sm font-medium">Account</h2>
+
             <dl className="grid gap-2 text-sm">
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Approval</dt>
-                <dd className="font-medium">{profile?.isApproved ? 'Approved' : 'Pending'}</dd>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Approval</dt>
+                <dd className="text-right font-medium">{profile?.isApproved ? 'Approved' : 'Pending'}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">In search</dt>
-                <dd className="font-medium">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">In search</dt>
+                <dd className="text-right font-medium">
                   {profile?.isApproved && missing.length === 0 ? 'Listed' : 'Hidden'}
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Bookings</dt>
-                <dd className="font-medium">{bookingState}</dd>
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Bookings</dt>
+                <dd className="text-right font-medium">{bookingState}</dd>
               </div>
-              <div className="flex items-center justify-between gap-3">
-                <dt className="text-muted-foreground">Registration</dt>
-                <dd className="truncate font-medium">
+              <div className="flex items-start justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Registration</dt>
+                <dd className="min-w-0 truncate text-right font-medium">
                   {profile?.nmcRegistrationNumber || 'Not given'}
                 </dd>
               </div>
@@ -256,7 +259,7 @@ const DoctorProfile = () => {
               label="About you"
               name="bio"
               error={fieldErrors.bio}
-              hint="A short paragraph patients read before booking"
+              hint={`${form.bio.length}/${BIO_MAX}`}
             >
               <textarea
                 id="bio"
@@ -264,7 +267,7 @@ const DoctorProfile = () => {
                 value={form.bio}
                 onChange={change}
                 rows={4}
-                maxLength={1000}
+                maxLength={BIO_MAX}
                 placeholder="Your approach, areas of interest, languages you speak..."
                 className="w-full resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
               />
@@ -310,7 +313,6 @@ const DoctorProfile = () => {
             <Button type="submit" className="h-11 rounded-lg px-6" disabled={saving}>
               {saving ? 'Saving...' : 'Save changes'}
             </Button>
-            {saved && <p className="text-sm text-muted-foreground">Saved.</p>}
           </div>
         </form>
       </div>

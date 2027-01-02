@@ -26,6 +26,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { patientAppointmentsQuery } from '@/lib/queries';
 import { cancelDescription, canPatientCancel, canPayNow } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, isUpcoming, relativeDay } from '@/utils/date';
+import { useToast } from '@/context/useToast';
 
 const StatTile = ({ icon: Icon, value, label, loading }) => (
   <div className="flex items-center gap-4 rounded-[14px] border border-border bg-card p-4">
@@ -42,6 +43,7 @@ const StatTile = ({ icon: Icon, value, label, loading }) => (
 );
 
 const MyAppointments = () => {
+  const toast = useToast();
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery(patientAppointmentsQuery);
@@ -102,6 +104,7 @@ const MyAppointments = () => {
 
       await appointmentsApi.updateStatus(id, 'cancelled');
       await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      toast.success('Appointment cancelled');
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setCancelError(err.message);
@@ -119,7 +122,7 @@ const MyAppointments = () => {
             ? 'Loading...'
             : upcoming.length > 0
               ? `Next: ${formatDate(upcoming[0].date)}, ${relativeDay(upcoming[0].date)}`
-              : 'Nothing booked at the moment.'
+              : undefined
         }
       />
 

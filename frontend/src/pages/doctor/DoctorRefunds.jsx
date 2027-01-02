@@ -17,6 +17,7 @@ import * as paymentsApi from '@/api/payments';
 import { queryKeys } from '@/lib/queryKeys';
 import { doctorRefundsQuery } from '@/lib/queries';
 import { formatDateShort, formatTime } from '@/utils/date';
+import { useToast } from '@/context/useToast';
 
 
 const rupees = (paise) => `₹${(paise ?? 0) / 100}`;
@@ -41,6 +42,7 @@ const When = ({ appointment }) => (
 );
 
 const DoctorRefunds = () => {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const { data, isLoading: loading, error } = useQuery(doctorRefundsQuery);
 
@@ -56,6 +58,7 @@ const DoctorRefunds = () => {
 
     try {
       await paymentsApi.sendRefund(id);
+      toast.success('Refund sent');
     } catch (err) {
       setActionError(err.message);
     } finally {

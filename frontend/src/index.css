@@ -23,7 +23,7 @@
   --destructive: oklch(0.5523 0.1927 32.7272);
   --destructive-foreground: oklch(0.9934 0.0032 17.2118);
   --border: oklch(0.9037 0 0);
-  --input: oklch(0.9731 0 0);
+  --input: oklch(0.8700 0 0);
   --ring: oklch(0.5568 0.1355 155.8120);
   --chart-1: oklch(0.8348 0.1302 160.9080);
   --chart-2: oklch(0.6231 0.1880 259.8145);
@@ -180,6 +180,34 @@
   body {
     @apply bg-background text-foreground;
     letter-spacing: var(--tracking-normal);
+  }
+
+  /* The browser draws some controls itself: the up/down arrows on number
+     fields, the calendar and clock icons on date and time fields, scrollbars.
+     color-scheme tells it which palette to draw them in, so in dark mode they
+     are dark instead of a white box. accent-color tints the parts that take a
+     colour (checkbox ticks, range sliders, the picker's selected day) with the
+     theme's green. */
+  :root {
+    color-scheme: light;
+    accent-color: var(--primary);
+  }
+  .dark {
+    color-scheme: dark;
+  }
+
+  /* No up/down arrows on number fields. Chrome still paints them as a white box
+     in dark mode, and they can't be given the theme's colours. Typing the
+     number (fee, years of experience, age) is quicker than clicking anyway, and
+     the field still only accepts numbers. */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] {
+    -moz-appearance: textfield;
+    appearance: textfield;
   }
 }
 

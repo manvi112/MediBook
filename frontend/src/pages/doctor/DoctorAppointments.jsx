@@ -24,6 +24,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { doctorAppointmentsQuery } from '@/lib/queries';
 import { cancelDescription, canMarkDone, canMarkPaidAtClinic } from '@/lib/appointmentRules';
 import { formatDate, formatDateShort, formatTime, todayIso } from '@/utils/date';
+import { useToast } from '@/context/useToast';
 
 const byDate = (a, b) =>
   a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime);
@@ -53,6 +54,7 @@ const ScheduleRow = ({ appointment }) => {
 };
 
 const DoctorAppointments = () => {
+  const toast = useToast();
   const queryClient = useQueryClient();
 
   const { data, isLoading: loading, error } = useQuery(doctorAppointmentsQuery);
@@ -94,6 +96,9 @@ const DoctorAppointments = () => {
     try {
       await appointmentsApi.updateStatus(id, status);
       await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      toast.success(
+        { confirmed: 'Appointment confirmed', cancelled: 'Appointment cancelled', completed: 'Marked as done' }[status],
+      );
       queryClient.invalidateQueries({ queryKey: queryKeys.notifications.all });
     } catch (err) {
       setActionError(err.message);
@@ -110,6 +115,7 @@ const DoctorAppointments = () => {
     try {
       await paymentsApi.markPaidAtClinic(id);
       await queryClient.invalidateQueries({ queryKey: queryKeys.appointments.all });
+      toast.success('Marked as paid');
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -198,7 +204,10 @@ const DoctorAppointments = () => {
             ? 'Loading...'
             : needsResponse.length > 0
               ? `${needsResponse.length} request${needsResponse.length === 1 ? '' : 's'} waiting on you`
-              : 'Nothing waiting on you.'
+              // nothing at all: the "No appointments yet" box already says it
+              : nothingAtAll
+                ? undefined
+                : 'Nothing waiting on you.'
         }
       />
 

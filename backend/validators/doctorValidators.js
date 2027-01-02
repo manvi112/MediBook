@@ -10,7 +10,7 @@ export const updateDoctorProfileSchema = z
     qualification: z.string().trim().max(200).optional(),
     experienceYears: z.coerce.number().int().min(0).max(70).optional(),
     consultationFee: z.coerce.number().min(0).max(100000).optional(),
-    bio: z.string().trim().max(1000).optional(),
+    bio: z.string().trim().max(200, 'About you can be at most 200 characters').optional(),
     city: z.string().trim().min(2).max(80).optional(),
     clinicAddress: z.string().trim().max(300).optional(),
     isOnline: z.boolean().optional(),

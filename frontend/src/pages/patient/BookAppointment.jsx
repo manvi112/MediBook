@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import Spinner from '@/components/common/Spinner';
+import ClampedText from '@/components/common/ClampedText';
 import * as doctorsApi from '@/api/doctors';
 import * as appointmentsApi from '@/api/appointments';
 import { queryKeys } from '@/lib/queryKeys';
@@ -309,7 +310,7 @@ const BookAppointment = () => {
           </div>
 
           {doctor.bio && (
-            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{doctor.bio}</p>
+            <ClampedText text={doctor.bio} className="mt-4 text-sm leading-relaxed text-muted-foreground" />
           )}
 
           <Separator className="my-5" />

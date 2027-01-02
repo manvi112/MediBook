@@ -7,6 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import * as doctorsApi from '@/api/doctors';
 import { defaultWeeklyAvailability } from '@/utils/defaultSchedule';
+import { useToast } from '@/context/useToast';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SLOT_LENGTHS = [10, 15, 20, 30, 45, 60];
@@ -56,12 +57,12 @@ const fromShifts = (shifts) => {
  * Saturday. Saving turns either shape back into the list the server stores.
  */
 const WeeklyScheduleForm = ({ profile, onSaved }) => {
+  const toast = useToast();
   const [sameHours, setSameHours] = useState(true);
   const [days, setDays] = useState([]);
   const [blocks, setBlocks] = useState([]);
   const [perDay, setPerDay] = useState({});
   const [saveError, setSaveError] = useState('');
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = (shifts) => {
@@ -83,7 +84,6 @@ const WeeklyScheduleForm = ({ profile, onSaved }) => {
   }, [savedSchedule]);
 
   const touched = () => {
-    setSaved(false);
     setSaveError('');
   };
 
@@ -146,7 +146,7 @@ const WeeklyScheduleForm = ({ profile, onSaved }) => {
         shifts.map(s => ({ ...s, slotDurationMinutes: Number(s.slotDurationMinutes) })),
       );
       await onSaved?.();
-      setSaved(true);
+      toast.success('Schedule saved');
     } catch (err) {
       setSaveError(err.message);
     } finally {
@@ -310,7 +310,6 @@ const WeeklyScheduleForm = ({ profile, onSaved }) => {
         <Button className="h-11 rounded-lg px-6" disabled={saving} onClick={save}>
           {saving ? 'Saving...' : 'Save schedule'}
         </Button>
-        {saved && <p className="text-sm text-muted-foreground">Saved.</p>}
       </div>
     </div>
   );

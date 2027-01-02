@@ -18,6 +18,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import Wordmark from '@/components/common/Wordmark';
 import ThemeToggle from '@/components/layout/ThemeToggle';
 import ProfileMenu from '@/components/layout/ProfileMenu';
+import ToastOutlet from '@/components/layout/ToastOutlet';
 
 /**
  * The signed-in layout for patients, doctors and admins.
@@ -81,6 +82,9 @@ const DashboardShell = ({
             {headerAction}
             <ProfileMenu profileTo={profileTo} profilePrefetch={profilePrefetch} />
           </div>
+
+          {/* toasts appear centred on this bar's bottom line */}
+          <ToastOutlet />
         </header>
 
         <div className="mx-auto w-full max-w-7xl px-5 py-8 md:px-8">

@@ -11,6 +11,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { useDebounced } from '@/hooks/useDebounced';
 import { formatDate, formatTime, todayIso } from '@/utils/date';
+import { useToast } from '@/context/useToast';
 
 const BLANK = {
   startDate: todayIso(),
@@ -46,10 +47,10 @@ const describe = (period) => {
 
 
 const TimeOffSection = ({ profile, onSaved }) => {
+  const toast = useToast();
   const [periods, setPeriods] = useState([]);
   const [draft, setDraft] = useState(BLANK);
   const [saveError, setSaveError] = useState('');
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
@@ -98,23 +99,21 @@ const TimeOffSection = ({ profile, onSaved }) => {
   const change = (event) => {
     const { name, value } = event.target;
     setDraft(current => ({ ...current, [name]: value }));
-    setSaved(false);
   };
 
   // Adding or removing saves straight away: there used to be an "Add to list"
   // step and then a separate Save, and a period added but never saved was easy
   // to leave behind without noticing.
-  const persist = async (next) => {
+  const persist = async (next, message) => {
     const previous = periods;
     setPeriods(next);
     setSaving(true);
     setSaveError('');
-    setSaved(false);
 
     try {
       await doctorsApi.updateTimeOff(next);
       await onSaved?.();
-      setSaved(true);
+      toast.success(message);
       return true;
     } catch (err) {
       setPeriods(previous); // put the list back as it was
@@ -137,11 +136,11 @@ const TimeOffSection = ({ profile, onSaved }) => {
         ...(draft.allDay ? {} : { startTime: draft.startTime, endTime: draft.endTime }),
         ...(draft.reason.trim() && { reason: draft.reason.trim() }),
       },
-    ]);
+    ], 'Time off added');
     if (ok) setDraft(BLANK);
   };
 
-  const remove = (index) => persist(periods.filter((_, i) => i !== index));
+  const remove = (index) => persist(periods.filter((_, i) => i !== index), 'Time off removed');
 
   const cancelAppointment = async (id) => {
     setBusyId(id);
@@ -206,7 +205,6 @@ const TimeOffSection = ({ profile, onSaved }) => {
             checked={draft.allDay}
             onCheckedChange={checked => {
               setDraft(current => ({ ...current, allDay: checked }));
-              setSaved(false);
             }}
           />
           Away the whole day
@@ -307,7 +305,6 @@ const TimeOffSection = ({ profile, onSaved }) => {
       </section>
 
       <ErrorBanner message={saveError} className="mb-4" />
-      {saved && <p className="mb-4 text-sm text-muted-foreground">Saved.</p>}
 
       <h3 className="mb-3 text-sm font-medium text-muted-foreground">Your time off</h3>
 

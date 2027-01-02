@@ -18,7 +18,9 @@ const DoctorPatients = () => {
         subtitle={
           loading
             ? 'Loading...'
-            : `${patients.length} patient${patients.length === 1 ? '' : 's'} seen`
+            : patients.length > 0
+              ? `${patients.length} patient${patients.length === 1 ? '' : 's'} seen`
+              : undefined
         }
       />
 

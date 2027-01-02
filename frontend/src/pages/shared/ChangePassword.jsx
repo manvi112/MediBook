@@ -6,27 +6,26 @@ import PageHeader from '@/components/common/PageHeader';
 import * as authApi from '@/api/auth';
 import { splitError } from '@/utils/form';
 import { checkFields, passwordHint } from '@/utils/signupRules';
+import { useToast } from '@/context/useToast';
 
 const EMPTY = { currentPassword: '', newPassword: '', confirmPassword: '' };
 
 const ChangePassword = () => {
+  const toast = useToast();
   const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState('');
   const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
 
   const change = (event) => {
     const { name, value } = event.target;
     setForm(current => ({ ...current, [name]: value }));
     setFieldErrors(current => ({ ...current, [name]: undefined }));
-    setDone(false);
   };
 
   const submit = async (event) => {
     event.preventDefault();
     setBanner('');
-    setDone(false);
 
     // checked here first for an instant message; the server checks again
     const problems = {};
@@ -50,7 +49,7 @@ const ChangePassword = () => {
         newPassword: form.newPassword,
       });
       setForm(EMPTY);
-      setDone(true);
+      toast.success('Password changed. Other devices were signed out.');
     } catch (err) {
       const split = splitError(err);
       setFieldErrors(split.fields);
@@ -64,11 +63,6 @@ const ChangePassword = () => {
     <div className="max-w-md">
       <PageHeader title="Change password" subtitle="Other devices signed in to your account will be signed out." />
 
-      {done && (
-        <p role="status" className="mb-4 rounded-xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm">
-          Password changed. Other devices have been signed out.
-        </p>
-      )}
       <ErrorBanner message={banner} className="mb-4" />
 
       <form onSubmit={submit} noValidate className="rounded-xl border border-border bg-card p-5">

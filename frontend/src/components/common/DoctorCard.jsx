@@ -4,6 +4,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import ClampedText from '@/components/common/ClampedText';
 
 
 const Stat = ({ icon: Icon, value, label }) => (
@@ -44,9 +45,7 @@ const DoctorCard = ({ doctor }) => {
         <p className="mt-3 truncate text-lg font-semibold">{name}</p>
 
         {doctor.bio && (
-          <p className="mt-1 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-            {doctor.bio}
-          </p>
+          <ClampedText text={doctor.bio} className="mt-1 text-sm leading-relaxed text-muted-foreground" />
         )}
 
         <div className="mt-auto">

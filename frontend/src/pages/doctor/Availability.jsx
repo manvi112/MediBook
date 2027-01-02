@@ -10,6 +10,7 @@ import WeeklyScheduleForm from '@/components/doctor/WeeklyScheduleForm';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/lib/queryKeys';
 import { myDoctorProfileQuery } from '@/lib/queries';
+import { useToast } from '@/context/useToast';
 
 /**
  * Availability: the "accepting new appointments" switch at the top, then two
@@ -18,6 +19,7 @@ import { myDoctorProfileQuery } from '@/lib/queries';
  * loads the profile and holds the switch.
  */
 const Availability = () => {
+  const toast = useToast();
   const queryClient = useQueryClient();
   const { data, isLoading: loading, error } = useQuery(myDoctorProfileQuery);
 
@@ -42,6 +44,7 @@ const Availability = () => {
     try {
       await doctorsApi.updateMyProfile({ isOnline: next });
       await refreshProfile();
+      toast.success(next ? 'Accepting new appointments' : 'New appointments paused');
     } catch (err) {
       setIsOnline(!next);
       setSwitchError(err.message);
@@ -60,29 +63,23 @@ const Availability = () => {
 
   return (
     <div className="max-w-4xl">
+
       <PageHeader
         title="Availability"
         subtitle="Set the hours you consult in."
+        action={
+          <div className="flex items-center gap-3 pt-1">
+            <span id="accepting-label" className="text-sm text-muted-foreground">
+              Accepting new appointments
+            </span>
+            <LabeledSwitch
+              aria-labelledby="accepting-label"
+              checked={isOnline}
+              onCheckedChange={() => toggleOnline()}
+            />
+          </div>
+        }
       />
-
-      {/* first on the page: it overrides everything below it */}
-      <section className="mb-6 flex items-center justify-between gap-4 rounded-xl border border-border bg-card p-5">
-        <div>
-          <p id="accepting-label" className="font-medium">Accepting new appointments</p>
-          {/* says what is true right now, so it changes with the switch */}
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            {isOnline
-              ? 'Patients can currently book your available slots.'
-              : 'Patients cannot book your available slots.'}
-          </p>
-        </div>
-
-        <LabeledSwitch
-          aria-labelledby="accepting-label"
-          checked={isOnline}
-          onCheckedChange={() => toggleOnline()}
-        />
-      </section>
 
       <ErrorBanner message={switchError} className="mb-6" />
 

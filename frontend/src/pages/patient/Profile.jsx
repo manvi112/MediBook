@@ -9,6 +9,7 @@ import { queryKeys } from '@/lib/queryKeys';
 import { patientProfileQuery } from '@/lib/queries';
 import { useAuth } from '@/context/useAuth';
 import { splitError } from '@/utils/form';
+import { useToast } from '@/context/useToast';
 
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
@@ -33,6 +34,7 @@ const EMPTY = {
 
 
 const Profile = () => {
+  const toast = useToast();
   const { user } = useAuth();
   const queryClient = useQueryClient();
 
@@ -41,7 +43,6 @@ const Profile = () => {
   const [form, setForm] = useState(EMPTY);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState('');
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const profile = data?.profile;
@@ -65,7 +66,6 @@ const Profile = () => {
   const change = (event) => {
     const { name, value } = event.target;
     setForm(current => ({ ...current, [name]: value }));
-    setSaved(false);
   };
 
   const save = async (event) => {
@@ -73,7 +73,6 @@ const Profile = () => {
     setSaving(true);
     setFieldErrors({});
     setBanner('');
-    setSaved(false);
 
 
     const payload = {
@@ -95,7 +94,7 @@ const Profile = () => {
     try {
       await patientApi.updateMyProfile(payload);
       await queryClient.invalidateQueries({ queryKey: queryKeys.patient.myProfile });
-      setSaved(true);
+      toast.success('Profile saved');
     } catch (err) {
       const split = splitError(err);
       setFieldErrors(split.fields);
@@ -293,7 +292,6 @@ const Profile = () => {
               {saving ? 'Saving...' : 'Save changes'}
             </Button>
 
-            {saved && <p className="text-sm text-muted-foreground">Saved.</p>}
           </div>
         </form>
       </div>
