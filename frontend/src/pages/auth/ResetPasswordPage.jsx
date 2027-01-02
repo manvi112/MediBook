@@ -5,6 +5,7 @@ import Field from '@/components/common/Field';
 import { Button } from '@/components/ui/button';
 import * as authApi from '@/api/auth';
 import { splitError } from '@/utils/form';
+import { passwordHint } from '@/utils/signupRules';
 
 const ResetPasswordPage = () => {
   const [params] = useSearchParams();
@@ -92,7 +93,7 @@ const ResetPasswordPage = () => {
           value={form.password}
           onChange={change}
           error={fieldErrors.password}
-          hint="At least 8 characters"
+          hint={passwordHint(form.password)} hintTone="danger"
           autoComplete="new-password"
         />
         <Field

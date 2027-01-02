@@ -10,10 +10,10 @@ export const updatePatientProfileSchema = z
     emergencyContact: z
       .object({
         name: z.string().trim().max(80).optional(),
-        phone: z.string().regex(/^\d{10}$/, 'Phone number must be exactly 10 digits').optional(),
+        phone: z.string().regex(/^\d{10}$/, 'Enter a valid phone number').optional(),
         relation: z.string().trim().max(40).optional(),
       })
       .optional(),
-    phone: z.string().regex(/^\d{10}$/, 'Phone number must be exactly 10 digits').optional(),
+    phone: z.string().regex(/^\d{10}$/, 'Enter a valid phone number').optional(),
   })
   .refine(data => Object.keys(data).length > 0, { message: 'No valid fields to update' });

@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { useAuth } from '@/context/useAuth';
 import { homeFor } from '@/utils/routes';
 import { splitError } from '@/utils/form';
+import { checkFields, passwordHint } from '@/utils/signupRules';
 
 
 const PatientSignupForm = () => {
@@ -16,12 +17,21 @@ const PatientSignupForm = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
-  const change = (e) => setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+
+  const change = (e) => {
+    const { name, value } = e.target;
+    setForm(f => ({ ...f, [name]: value }));
+    setFieldErrors(f => ({ ...f, [name]: undefined }));
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    setFieldErrors({});
+
+    const problems = checkFields(form, ['name', 'email', 'phone', 'password']);
+    setFieldErrors(problems);
+    if (Object.keys(problems).length > 0) return;
+
     setSubmitting(true);
 
     try {
@@ -53,7 +63,7 @@ const PatientSignupForm = () => {
           <Field label="Phone" name="phone" value={form.phone} onChange={change}
             error={fieldErrors.phone} placeholder="9876543210" autoComplete="tel" />
           <Field label="Password" name="password" type="password" value={form.password}
-            onChange={change} error={fieldErrors.password} placeholder="At least 8 characters"
+            onChange={change} error={fieldErrors.password} hint={passwordHint(form.password)} hintTone="danger"
             autoComplete="new-password" />
         </div>
 

@@ -7,17 +7,10 @@ import Wordmark from '@/components/common/Wordmark';
 import { homeFor } from '@/utils/routes';
 
 
-const Pill = ({ children }) => (
-  <span className="inline-flex items-center gap-2 rounded-full border border-border bg-background/70 px-3.5 py-1.5 text-xs font-medium backdrop-blur">
-    <span className="size-1.5 rounded-full bg-primary" />
-    {children}
-  </span>
-);
-
 const STEPS = [
   {
-    title: 'Describe what is wrong',
-    body: 'Tell the assistant your symptoms and it points you to the right specialisation, so you are not guessing which doctor to see.',
+    title: 'Find the right doctor',
+    body: 'Search by specialisation and city, and see each doctor\'s fee, experience and clinic before you choose.',
   },
   {
     title: 'Pick a time that actually exists',
@@ -81,7 +74,6 @@ const LandingPage = () => {
         fade="bottom"
         fallback="linear-gradient(140deg, oklch(0.95 0.07 160), oklch(0.97 0.04 190))"
       >
-        <Pill>AI-powered specialist matching</Pill>
 
         <h1 className="max-w-3xl text-balance text-5xl font-semibold leading-[1.06] tracking-[-0.02em] sm:text-6xl md:text-7xl">
           Healthcare that fits around <em className="italic">your</em> life

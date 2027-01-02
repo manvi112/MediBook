@@ -105,7 +105,7 @@ const PendingDoctors = () => {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {[
                     ['Degree certificate', docs.degreeCertificate],
-                    ['Registration certificate', docs.registrationCertificate],
+                    ['Medical council registration certificate', docs.registrationCertificate],
                   ].map(([label, url]) =>
                     url ? (
                       <a
