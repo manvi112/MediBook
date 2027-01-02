@@ -52,6 +52,12 @@ const ProfileMenu = ({ profileTo = null, profilePrefetch = null }) => {
           </DropdownMenuItem>
         )}
 
+        {user?.role && (
+          <DropdownMenuItem render={<Link to={`/${user.role}/change-password`} />}>
+            Change password
+          </DropdownMenuItem>
+        )}
+
         <DropdownMenuItem onClick={logout}>Log out</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

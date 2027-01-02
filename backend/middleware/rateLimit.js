@@ -27,6 +27,13 @@ export const signupLimiter = rateLimit({
   message: body('Too many signup attempts. Please try again later.'),
 });
 
+export const emailCheckLimiter = rateLimit({
+  ...base,
+  windowMs: 60 * 60 * 1000,
+  limit: 30,
+  message: body('Too many attempts. Please try again later.'),
+});
+
 // every chat message costs real money: one Cohere embedding plus at least one
 // Groq completion, so an unlimited endpoint is a way to run up the bill
 export const chatLimiter = rateLimit({

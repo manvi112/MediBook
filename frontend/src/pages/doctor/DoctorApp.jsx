@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, RotateCcw, Sparkles, Users } from 'lucide-react';
+import { CalendarDays, Clock, RotateCcw, Users } from 'lucide-react';
 import DashboardShell from '@/components/layout/DashboardShell';
 import NotificationsPanel from '@/components/layout/NotificationsPanel';
 import { usePrefetch } from '@/hooks/usePrefetch';
@@ -22,7 +22,6 @@ const DoctorApp = () => {
     { to: '/doctor/patients', label: 'My patients', icon: Users, prefetch: prefetch(myPatientsQuery) },
     { to: '/doctor/availability', label: 'Availability', icon: Clock, prefetch: prefetch(myDoctorProfileQuery) },
     { to: '/doctor/refunds', label: 'Refunds', icon: RotateCcw, prefetch: prefetch(doctorRefundsQuery) },
-    { to: '/doctor/assistant', label: 'Assistant', icon: Sparkles },
   ];
 
 

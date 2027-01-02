@@ -5,7 +5,13 @@ import doctorProfileModel from '../models/doctorProfile.js';
 import patientProfileModel from '../models/patientProfile.js';
 import { regenerateSession } from '../utils/session.js';
 import sendEmail from '../utils/sendEmail.js';
-import { passwordReset } from '../utils/emailTemplates.js';
+import {
+  doctorRegistrationReceived,
+  newSignIn,
+  passwordChanged,
+  passwordReset,
+  welcomePatient,
+} from '../utils/emailTemplates.js';
 import { defaultWeeklyAvailability } from '../config/defaults.js';
 
 // Request bodies are already checked by the Zod validators on the routes,
@@ -44,6 +50,8 @@ const signupPatient = async (req, res) => {
   req.session.userId = patient._id;
   req.session.role = patient.role;
   req.session.issuedAt = Date.now();
+
+  sendEmail({ to: patient.email, ...welcomePatient(patient.name, process.env.CLIENT_URL) });
 
   res.status(201).json({ success: true, message: 'Patient signed up successfully' });
 };
@@ -93,6 +101,8 @@ const signupDoctor = async (req, res) => {
     throw error;
   }
 
+  sendEmail({ to: doctor.email, ...doctorRegistrationReceived(doctor.name) });
+
   // no session here: the doctor can log in only after an admin approves the account
   res.status(201).json({
     success: true,
@@ -134,10 +144,57 @@ const login = async (req, res) => {
   // compared against passwordChangedAt on every request, see middleware/auth.js
   req.session.issuedAt = Date.now();
 
+  sendEmail({ to: user.email, ...newSignIn(user.name, signInTime()) });
+
   const { password: _, ...userWithoutPassword } = user.toObject();
   res.status(200).json({ success: true, user: userWithoutPassword });
 };
 
+
+const signInTime = () =>
+  new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+
+const checkEmail = async (req, res) => {
+  const taken = await userModel.exists({ email: req.body.email });
+  res.status(200).json({ success: true, available: !taken });
+};
+
+const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+
+  const user = await userModel.findById(req.session.userId);
+  if (!user) {
+    return res.status(404).json({ success: false, message: 'Account not found' });
+  }
+
+  const isMatch = await bcrypt.compare(currentPassword, user.password);
+  if (!isMatch) {
+    return res.status(400).json({
+      success: false,
+      message: 'Your current password is incorrect',
+      errors: [{ field: 'currentPassword', message: 'Your current password is incorrect' }],
+    });
+  }
+
+  const salt = await bcrypt.genSalt(10);
+  user.password = await bcrypt.hash(newPassword, salt);
+  const changedAt = new Date();
+  user.passwordChangedAt = changedAt;
+  await user.save();
+
+  req.session.issuedAt = changedAt.getTime() + 1;
+
+  sendEmail({ to: user.email, ...passwordChanged(user.name) });
+
+  res.status(200).json({ success: true, message: 'Password changed' });
+};
 
 const logout = async (req, res, next) => {
   req.session.destroy((err) => {
@@ -212,4 +269,4 @@ const resetPassword = async (req, res) => {
   res.status(200).json({ success: true, message: 'Password updated. You can now log in.' });
 };
 
-export { signupDoctor, signupPatient, login, logout, getMe, forgotPassword, resetPassword }
+export { signupDoctor, signupPatient, login, logout, getMe, forgotPassword, resetPassword, checkEmail, changePassword }

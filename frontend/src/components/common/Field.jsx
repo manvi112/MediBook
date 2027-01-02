@@ -7,7 +7,8 @@ export const inputClass =
   'transition-colors placeholder:text-muted-foreground/70 focus-visible:border-ring ' +
   'focus-visible:ring-3 focus-visible:ring-ring/40';
 
-const Field = ({ label, name, error, hint, children, ...inputProps }) => {
+
+const Field = ({ label, name, error, hint, hintTone, children, ...inputProps }) => {
   const [revealed, setRevealed] = useState(false);
   const isPassword = inputProps.type === 'password';
 
@@ -58,7 +59,11 @@ const Field = ({ label, name, error, hint, children, ...inputProps }) => {
           input
         ))}
 
-      {hint && !error && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
+      {hint && !error && (
+        <p className={`mt-1.5 text-xs ${hintTone === 'danger' ? 'text-destructive' : 'text-muted-foreground'}`}>
+          {hint}
+        </p>
+      )}
       {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
     </div>
   );

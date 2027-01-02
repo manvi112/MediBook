@@ -122,3 +122,40 @@ export const refundSentPatient = (patientName, rupees, date) => ({
     <p>It goes back to the card, UPI account or bank you paid with, and can take 5-7 working days to show up.</p>
   `
 });
+
+export const welcomePatient = (name, loginUrl) => ({
+  subject: 'Welcome to MediBook',
+  html: `
+    <h2>Welcome, ${name}</h2>
+    <p>Your MediBook account is ready. You can now find a doctor and book an appointment.</p>
+    <p><a href="${loginUrl}">Open MediBook</a></p>
+  `
+});
+
+export const doctorRegistrationReceived = (name) => ({
+  subject: 'We received your MediBook registration',
+  html: `
+    <h2>Registration received</h2>
+    <p>Hi Dr. ${name}, thanks for registering with MediBook.</p>
+    <p>Once your account is approved, you can sign in and set your weekly availability. We'll email you as soon as it's approved.</p>
+  `
+});
+
+export const newSignIn = (name, when) => ({
+  subject: 'New sign-in to your MediBook account',
+  html: `
+    <h2>New sign-in</h2>
+    <p>Hi ${name}, your MediBook account was just signed in to.</p>
+    <p>When: <strong>${when}</strong></p>
+    <p>If this was you, there's nothing to do. If it wasn't, reset your password straight away from the login page.</p>
+  `
+});
+
+export const passwordChanged = (name) => ({
+  subject: 'Your MediBook password was changed',
+  html: `
+    <h2>Password changed</h2>
+    <p>Hi ${name}, the password for your MediBook account was just changed, and any other devices were signed out.</p>
+    <p>If you didn't do this, reset your password from the login page straight away.</p>
+  `
+});

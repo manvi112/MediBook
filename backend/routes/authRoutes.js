@@ -1,11 +1,11 @@
 import express from 'express'
-import { forgotPassword, getMe, login, logout, resetPassword, signupDoctor, signupPatient } from '../controllers/authController.js';
+import { changePassword, checkEmail, forgotPassword, getMe, login, logout, resetPassword, signupDoctor, signupPatient } from '../controllers/authController.js';
 import protect from '../middleware/auth.js';
 import upload from '../middleware/upload.js';
 import validate from '../middleware/validate.js';
 import cleanupUploads from '../middleware/cleanupUploads.js';
-import { loginLimiter, passwordResetLimiter, signupLimiter } from '../middleware/rateLimit.js';
-import { forgotPasswordSchema, loginSchema, resetPasswordSchema, signupDoctorSchema, signupPatientSchema } from '../validators/authValidators.js';
+import { emailCheckLimiter, loginLimiter, passwordResetLimiter, signupLimiter } from '../middleware/rateLimit.js';
+import { changePasswordSchema, checkEmailSchema, forgotPasswordSchema, loginSchema, resetPasswordSchema, signupDoctorSchema, signupPatientSchema } from '../validators/authValidators.js';
 
 const authRouter = express.Router();
 
@@ -31,5 +31,9 @@ authRouter.post('/logout', logout);
 authRouter.post('/forgot-password', passwordResetLimiter, validate(forgotPasswordSchema), forgotPassword);
 authRouter.post('/reset-password', passwordResetLimiter, validate(resetPasswordSchema), resetPassword);
 authRouter.get('/me', protect, getMe);
+
+authRouter.post('/check-email', emailCheckLimiter, validate(checkEmailSchema), checkEmail);
+
+authRouter.patch('/password', protect, passwordResetLimiter, validate(changePasswordSchema), changePassword);
 
 export default authRouter;

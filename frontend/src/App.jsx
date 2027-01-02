@@ -16,10 +16,10 @@ import DoctorPatients from './pages/doctor/DoctorPatients';
 import DoctorRefunds from './pages/doctor/DoctorRefunds';
 import Availability from './pages/doctor/Availability';
 import DoctorProfile from './pages/doctor/DoctorProfile';
-import Assistant from './pages/shared/Assistant';
 import AdminApp from './pages/admin/AdminApp';
 import PendingDoctors from './pages/admin/PendingDoctors';
 import AdminUsers from './pages/admin/AdminUsers';
+import ChangePassword from './pages/shared/ChangePassword';
 
 const App = () => (
   <Routes>
@@ -36,8 +36,8 @@ const App = () => (
         <Route path="appointments" element={<MyAppointments />} />
         <Route path="doctors" element={<FindDoctors />} />
         <Route path="doctors/:doctorId" element={<BookAppointment />} />
-        <Route path="assistant" element={<Assistant />} />
         <Route path="profile" element={<Profile />} />
+        <Route path="change-password" element={<ChangePassword />} />
       </Route>
     </Route>
 
@@ -48,8 +48,8 @@ const App = () => (
         <Route path="patients" element={<DoctorPatients />} />
         <Route path="refunds" element={<DoctorRefunds />} />
         <Route path="availability" element={<Availability />} />
-        <Route path="assistant" element={<Assistant />} />
         <Route path="profile" element={<DoctorProfile />} />
+        <Route path="change-password" element={<ChangePassword />} />
       </Route>
     </Route>
 
@@ -58,6 +58,7 @@ const App = () => (
         <Route index element={<Navigate to="doctors" replace />} />
         <Route path="doctors" element={<PendingDoctors />} />
         <Route path="users" element={<AdminUsers />} />
+        <Route path="change-password" element={<ChangePassword />} />
       </Route>
     </Route>
 
