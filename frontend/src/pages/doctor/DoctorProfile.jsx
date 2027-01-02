@@ -13,6 +13,11 @@ import { useAuth } from '@/context/useAuth';
 import { splitError } from '@/utils/form';
 import { missingProfileFields } from '@/utils/doctorProfile';
 import { useToast } from '@/context/useToast';
+import VerificationCard from '@/components/doctor/VerificationCard';
+import CurrencyInput from '@/components/common/CurrencyInput';
+import PhotoDialog from '@/components/common/PhotoDialog';
+import MyCertificates from '@/components/doctor/MyCertificates';
+import { isVerified } from '@/lib/verification';
 
 const BIO_MAX = 200;
 
@@ -27,7 +32,7 @@ const EMPTY = {
   bio: '',
 };
 const bookingStateOf = (profile, missing) => {
-  if (!profile?.isApproved) return 'Closed - awaiting approval';
+  if (!profile?.isApproved) return 'Closed - not verified yet';
   if (missing.length > 0) return 'Closed - profile incomplete';
   if (profile.isOnline === false) return 'Paused by you';
   return 'Open';
@@ -133,7 +138,9 @@ const DoctorProfile = () => {
     <div>
       <PageHeader title="Profile" subtitle="What patients see when they find you." />
 
-      {missing.length > 0 && (
+      <VerificationCard profile={profile} />
+
+      {isVerified(profile) && missing.length > 0 && (
         <div className="mb-6 rounded-xl border border-primary/40 bg-primary/10 px-5 py-4">
           <p className="text-sm font-medium">Patients cannot find you yet</p>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -145,9 +152,16 @@ const DoctorProfile = () => {
       <div className="grid items-start gap-6 lg:grid-cols-[18rem_1fr]">
         <aside className="grid gap-4 lg:sticky lg:top-24">
           <section className="flex items-center gap-4 rounded-xl border border-border bg-card p-5">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-lg font-semibold text-accent-foreground">
-              {user?.name?.charAt(0)?.toUpperCase() ?? '?'}
-            </span>
+
+            <PhotoDialog src={profile?.photo} alt="Your profile photo">
+              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent text-lg font-semibold text-accent-foreground">
+                {profile?.photo ? (
+                  <img src={profile.photo} alt="" className="size-full object-cover" />
+                ) : (
+                  user?.name?.charAt(0)?.toUpperCase() ?? '?'
+                )}
+              </span>
+            </PhotoDialog>
             <div className="min-w-0">
               <p className="truncate font-semibold">{user?.name}</p>
               <p className="truncate text-sm text-muted-foreground">{user?.email}</p>
@@ -159,8 +173,14 @@ const DoctorProfile = () => {
 
             <dl className="grid gap-2 text-sm">
               <div className="flex items-start justify-between gap-3">
-                <dt className="shrink-0 text-muted-foreground">Approval</dt>
-                <dd className="text-right font-medium">{profile?.isApproved ? 'Approved' : 'Pending'}</dd>
+                <dt className="shrink-0 text-muted-foreground">Verification</dt>
+                <dd className="text-right font-medium">
+                  {{
+                    approved: 'Verified',
+                    under_review: 'Under review',
+                    rejected: 'Needs changes',
+                  }[profile?.verificationStatus] ?? 'Not sent'}
+                </dd>
               </div>
               <div className="flex items-start justify-between gap-3">
                 <dt className="shrink-0 text-muted-foreground">In search</dt>
@@ -180,6 +200,8 @@ const DoctorProfile = () => {
               </div>
             </dl>
           </section>
+
+          <MyCertificates profile={profile} />
         </aside>
 
         <form onSubmit={save}>
@@ -243,16 +265,15 @@ const DoctorProfile = () => {
                 onChange={change}
                 error={fieldErrors.experienceYears}
               />
-              <Field
-                label="Consultation fee"
-                name="consultationFee"
-                type="number"
-                min="0"
-                value={form.consultationFee}
-                onChange={change}
-                error={fieldErrors.consultationFee}
-                hint="In rupees"
-              />
+              <Field label="Consultation fee" name="consultationFee" error={fieldErrors.consultationFee}>
+                <CurrencyInput
+                  name="consultationFee"
+                  min="0"
+                  value={form.consultationFee}
+                  onChange={change}
+                  error={fieldErrors.consultationFee}
+                />
+              </Field>
             </div>
 
             <Field
@@ -284,7 +305,6 @@ const DoctorProfile = () => {
                 value={form.city}
                 onChange={change}
                 error={fieldErrors.city}
-                hint="Patients filter by this"
               />
               <Field
                 label="Phone"
@@ -292,7 +312,6 @@ const DoctorProfile = () => {
                 value={form.phone}
                 onChange={change}
                 error={fieldErrors.phone}
-                hint="10 digits"
                 inputMode="numeric"
               />
             </div>

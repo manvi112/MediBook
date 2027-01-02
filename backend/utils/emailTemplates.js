@@ -74,21 +74,24 @@ export const passwordReset = (name, resetUrl, expiryMinutes) => ({
 });
 
 export const doctorApproved = (doctorName, loginUrl) => ({
-  subject: 'Your MediBook account is approved',
+  subject: 'Your MediBook account is verified',
   html: `
-    <h2>You're approved</h2>
-    <p>Hi Dr. ${doctorName}, your MediBook registration has been approved.</p>
+    <h2>You're verified</h2>
+    <p>Hi Dr. ${doctorName}, your MediBook account has been verified.</p>
     <p>Log in to set your weekly availability. Patients can book you once your profile and schedule are complete.</p>
     <p><a href="${loginUrl}">Log in to MediBook</a></p>
   `
 });
 
-export const doctorRejected = (doctorName) => ({
-  subject: 'Your MediBook registration',
+export const doctorRejected = (doctorName, reason, note, profileUrl) => ({
+  subject: 'Your MediBook verification needs a change',
   html: `
-    <h2>Registration not approved</h2>
-    <p>Hi Dr. ${doctorName}, your MediBook registration was not approved, and the account has been removed.</p>
-    <p>You are welcome to register again with updated details.</p>
+    <h2>One thing to fix</h2>
+    <p>Hi Dr. ${doctorName}, we couldn't verify your account yet.</p>
+    <p>Reason: <strong>${reason}</strong></p>
+    ${note ? `<p>Note: ${note}</p>` : ''}
+    <p>Fix it and send your details again from your profile.</p>
+    <p><a href="${profileUrl}">Open your profile</a></p>
   `
 });
 
@@ -132,12 +135,22 @@ export const welcomePatient = (name, loginUrl) => ({
   `
 });
 
-export const doctorRegistrationReceived = (name) => ({
-  subject: 'We received your MediBook registration',
+export const welcomeDoctor = (name, profileUrl) => ({
+  subject: 'Welcome to MediBook',
   html: `
-    <h2>Registration received</h2>
-    <p>Hi Dr. ${name}, thanks for registering with MediBook.</p>
-    <p>Once your account is approved, you can sign in and set your weekly availability. We'll email you as soon as it's approved.</p>
+    <h2>Welcome, Dr. ${name}</h2>
+    <p>Your MediBook account is ready. To appear to patients, get verified: add your practice details, your certificates and a profile photo from your profile.</p>
+    <p><a href="${profileUrl}">Get verified</a></p>
+  `
+});
+
+// Sent when the doctor sends their details and documents for review.
+export const doctorVerificationSubmitted = (name) => ({
+  subject: 'We received your verification details',
+  html: `
+    <h2>Details received</h2>
+    <p>Hi Dr. ${name}, thanks for sending your details.</p>
+    <p>Once your account is verified, you can set your weekly availability and patients can book you. We'll email you as soon as it's done.</p>
   `
 });
 

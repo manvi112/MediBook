@@ -30,3 +30,9 @@ export const updateTimeOff = (timeOff) =>
 // what a proposed away period would clash with, asked before it is saved
 export const getTimeOffConflicts = (params) =>
   api.get('/doctors/profile/time-off/conflicts', { params }).then((r) => r.data);
+
+export const submitVerification = (formData) =>
+  api.post('/doctors/verification', formData).then((r) => r.data);
+
+export const getMyDocumentLink = (field) =>
+  api.get(`/doctors/verification/documents/${field}`).then((r) => r.data);

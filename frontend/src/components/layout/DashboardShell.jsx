@@ -1,4 +1,5 @@
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import {
   Sidebar,
   SidebarContent,
@@ -31,7 +32,9 @@ import ToastOutlet from '@/components/layout/ToastOutlet';
  * Top: the sidebar button on the left; theme, notifications and the profile
  * menu on the right. The profile deliberately stays out of the sidebar.
  *
- * navItems: [{ to, label, icon, prefetch? }]
+ * navItems: [{ to, label, icon, prefetch?, locked? }]
+ * locked: shown greyed out with a lock and not clickable (an unverified
+ * doctor's tabs), with a tooltip saying why.
  */
 const DashboardShell = ({
   navItems,
@@ -103,8 +106,19 @@ const NavList = ({ items }) => {
 
   return (
     <SidebarMenu>
-      {items.map(({ to, label, icon: Icon, prefetch }) => (
+      {items.map(({ to, label, icon: Icon, prefetch, locked }) => (
         <SidebarMenuItem key={to}>
+          {locked ? (
+            <SidebarMenuButton
+              aria-disabled="true"
+              tooltip={{ children: 'Available once you are verified', hidden: false }}
+              className="cursor-not-allowed opacity-50 hover:bg-transparent hover:text-sidebar-foreground"
+            >
+              {Icon && <Icon aria-hidden="true" />}
+              <span>{label}</span>
+              <Lock className="ml-auto" aria-hidden="true" />
+            </SidebarMenuButton>
+          ) : (
           <SidebarMenuButton
             // a tab stays active on its sub-pages too, e.g. Find doctors while
             // booking at /patient/doctors/:id
@@ -128,6 +142,7 @@ const NavList = ({ items }) => {
             {Icon && <Icon aria-hidden="true" />}
             <span>{label}</span>
           </SidebarMenuButton>
+          )}
         </SidebarMenuItem>
       ))}
     </SidebarMenu>

@@ -8,8 +8,8 @@ import { splitError } from '@/utils/form';
 import { checkFields, passwordHint } from '@/utils/signupRules';
 
 
-const PatientSignupForm = () => {
-  const { signupPatient } = useAuth();
+const SignupForm = ({ role = 'patient' }) => {
+  const { signupPatient, signupDoctor } = useAuth();
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ name: '', email: '', phone: '', password: '' });
@@ -35,8 +35,8 @@ const PatientSignupForm = () => {
     setSubmitting(true);
 
     try {
-      const created = await signupPatient(form);
-      navigate(homeFor(created.role), { replace: true });
+      const created = await (role === 'doctor' ? signupDoctor(form) : signupPatient(form));
+      navigate(role === 'doctor' ? '/doctor/profile' : homeFor(created.role), { replace: true });
     } catch (err) {
       const { banner, fields } = splitError(err);
       setError(banner);
@@ -57,7 +57,7 @@ const PatientSignupForm = () => {
       <form onSubmit={submit} noValidate>
         <div className="grid gap-x-4 sm:grid-cols-2">
           <Field label="Full name" name="name" value={form.name} onChange={change}
-            error={fieldErrors.name} placeholder="Manvi Patel" autoComplete="name" />
+            error={fieldErrors.name} placeholder={role === 'doctor' ? 'Dr Anjali Shah' : 'Manvi Patel'} autoComplete="name" />
           <Field label="Email" name="email" type="email" value={form.email} onChange={change}
             error={fieldErrors.email} placeholder="you@example.com" autoComplete="email" />
           <Field label="Phone" name="phone" value={form.phone} onChange={change}
@@ -75,4 +75,4 @@ const PatientSignupForm = () => {
   );
 };
 
-export default PatientSignupForm;
+export default SignupForm;

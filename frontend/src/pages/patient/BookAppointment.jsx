@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  BadgeCheck,
   BriefcaseMedical,
   CalendarDays,
   ChevronLeft,
   GraduationCap,
   MapPin,
 } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -295,6 +296,7 @@ const BookAppointment = () => {
 
           <div className="flex items-center gap-3">
             <Avatar className="size-12">
+              {doctor.photo && <AvatarImage src={doctor.photo} alt="" className="object-cover" />}
               <AvatarFallback className="bg-accent font-semibold text-accent-foreground">
                 {name.charAt(0).toUpperCase()}
               </AvatarFallback>
@@ -308,6 +310,12 @@ const BookAppointment = () => {
               )}
             </div>
           </div>
+
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <BadgeCheck className="size-4 shrink-0 text-primary" aria-hidden="true" />
+            <span className="font-medium text-foreground">Verified</span>
+            {doctor.nmcRegistrationNumber && <span className="truncate">· Reg. no. {doctor.nmcRegistrationNumber}</span>}
+          </p>
 
           {doctor.bio && (
             <ClampedText text={doctor.bio} className="mt-4 text-sm leading-relaxed text-muted-foreground" />

@@ -23,15 +23,7 @@ const phone = z.string().regex(/^\d{10}$/, 'Enter a valid phone number');
 
 export const signupPatientSchema = z.object({ name, email, password, phone });
 
-export const signupDoctorSchema = z.object({
-  name,
-  email,
-  password,
-  phone,
-  specialization: z.string().trim().min(2, 'Specialization is required').max(80),
-  city: z.string().trim().min(2, 'City is required').max(80),
-  nmcRegistrationNumber: z.string().trim().min(3).max(40).optional(),
-});
+export const signupDoctorSchema = z.object({ name, email, password, phone });
 
 export const forgotPasswordSchema = z.object({ email });
 

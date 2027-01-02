@@ -50,7 +50,7 @@ const doctorProfileSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
-    specialization: { type: String, required: true },
+    specialization: { type: String },
     qualification: { type: String },
     experienceYears: { type: Number },
     consultationFee: { type: Number },
@@ -58,7 +58,20 @@ const doctorProfileSchema = new mongoose.Schema(
     city: { type: String }, // for location-based search
     clinicAddress: { type: String },
 
+
     isApproved: { type: Boolean, default: false },
+    verificationStatus: {
+      type: String,
+      enum: ['not_submitted', 'under_review', 'approved', 'rejected'],
+      default: 'not_submitted',
+    },
+    submittedAt: { type: Date },
+    rejection: {
+      reason: { type: String },
+      note: { type: String },
+      at: { type: Date },
+    },
+    photo: { type: String },
     isOnline: { type: Boolean, default: true }, // offline = not taking new bookings
 
     autoConfirm: { type: Boolean, default: false },
@@ -69,6 +82,10 @@ const doctorProfileSchema = new mongoose.Schema(
     documents: {
       degreeCertificate: { type: String },
       registrationCertificate: { type: String },
+    },
+    documentKeys: {
+      degreeCertificate: { publicId: { type: String }, format: { type: String } },
+      registrationCertificate: { publicId: { type: String }, format: { type: String } },
     },
   },
   { timestamps: true }

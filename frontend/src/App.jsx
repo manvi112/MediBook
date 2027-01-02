@@ -20,6 +20,7 @@ import AdminApp from './pages/admin/AdminApp';
 import PendingDoctors from './pages/admin/PendingDoctors';
 import AdminUsers from './pages/admin/AdminUsers';
 import ChangePassword from './pages/shared/ChangePassword';
+import RequireVerified from './components/doctor/RequireVerified';
 
 const App = () => (
   <Routes>
@@ -44,10 +45,12 @@ const App = () => (
     <Route element={<ProtectedRoute allow={['doctor']} />}>
       <Route path="/doctor" element={<DoctorApp />}>
         <Route index element={<Navigate to="appointments" replace />} />
-        <Route path="appointments" element={<DoctorAppointments />} />
-        <Route path="patients" element={<DoctorPatients />} />
-        <Route path="refunds" element={<DoctorRefunds />} />
-        <Route path="availability" element={<Availability />} />
+        <Route element={<RequireVerified />}>
+          <Route path="appointments" element={<DoctorAppointments />} />
+          <Route path="patients" element={<DoctorPatients />} />
+          <Route path="refunds" element={<DoctorRefunds />} />
+          <Route path="availability" element={<Availability />} />
+        </Route>
         <Route path="profile" element={<DoctorProfile />} />
         <Route path="change-password" element={<ChangePassword />} />
       </Route>

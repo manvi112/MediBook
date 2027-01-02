@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from 'cloudinary';
+import { deliveryTypeFor } from './upload.js';
 
 // Multer sends files to Cloudinary before any validation runs, so a signup that
 // is rejected afterwards (bad password, duplicate email, database failure) would
@@ -18,7 +19,10 @@ const cleanupUploads = (req, res, next) => {
       if (!file?.filename) continue;
 
       cloudinary.uploader
-        .destroy(file.filename, { resource_type: file.resource_type || 'image' })
+        .destroy(file.filename, {
+          resource_type: file.resource_type || 'image',
+          type: deliveryTypeFor(file.fieldname),
+        })
         .catch(error => console.error('Failed to remove orphaned upload:', error.message));
     }
   });

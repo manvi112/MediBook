@@ -31,3 +31,7 @@ export const adminUserListQuerySchema = z.object({
 
 // for list endpoints whose only query params are page/limit
 export const pageQuerySchema = z.object({ ...pageQuery });
+
+export const documentField = z.enum(['degreeCertificate', 'registrationCertificate'], {
+  error: 'Unknown document',
+});

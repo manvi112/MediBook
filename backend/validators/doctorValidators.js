@@ -124,3 +124,24 @@ export const doctorListQuerySchema = z.object({
 });
 
 export const slotsQuerySchema = z.object({ date: dateString });
+
+export const submitVerificationSchema = z.object({
+  specialization: z.string().trim().min(2, 'Specialization is required').max(80),
+  qualification: z.string().trim().max(200).optional(),
+  experienceYears: z.preprocess(
+    value => (value === '' || value === undefined ? undefined : Number(value)),
+    z
+      .number({ error: 'Years of experience is required' })
+      .int('Use whole years')
+      .min(0, 'Years of experience cannot be negative')
+      .max(70, 'Enter at most 70 years'),
+  ),
+  city: z.string().trim().min(2, 'City is required').max(80),
+  clinicAddress: z.string().trim().min(5, 'Clinic address is required').max(300, 'Clinic address is too long'),
+  nmcRegistrationNumber: z
+    .string()
+    .trim()
+    .min(3, 'Registration number is required')
+    .max(40, 'Registration number is too long'),
+});
+

@@ -109,7 +109,7 @@ const FindDoctors = () => {
           body={
             isFiltered
               ? 'No doctor matches all of these filters.'
-              : 'Doctors appear here once an admin has approved their registration.'
+              : 'Doctors appear here once they are verified.'
           }
         />
       )}

@@ -7,6 +7,9 @@ import { completeProfileFilter } from '../utils/doctorVisibility.js';
 import userModel from '../models/user.js';
 import { buildPaginationMeta, getPagination } from '../utils/pagination.js';
 import { LIVE_STATUSES } from '../utils/appointmentStatus.js';
+import sendEmail from '../utils/sendEmail.js';
+import { doctorVerificationSubmitted } from '../utils/emailTemplates.js';
+import { DOCUMENT_FIELDS, LINK_MINUTES, documentKeyFrom, documentLink } from '../utils/documentLinks.js';
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -19,7 +22,6 @@ export const getAllDoctors = async (req, res) => {
   if (specialization) filter.specialization = new RegExp(escapeRegex(String(specialization)), 'i');
   if (city) filter.city = new RegExp(escapeRegex(String(city)), 'i');
 
-  // the name lives on the User document, so find matching doctor users first
   if (name) {
     const matchingUsers = await userModel
       .find({ role: 'doctor', name: new RegExp(escapeRegex(String(name)), 'i') })
@@ -30,7 +32,7 @@ export const getAllDoctors = async (req, res) => {
   const [doctors, total] = await Promise.all([
     doctorProfileModel
       .find(filter)
-      .select('-documents')
+      .select('-documents -documentKeys')
       .populate('user', 'name')
       .sort({ createdAt: -1 })
       .skip(skip)
@@ -48,7 +50,7 @@ export const getAllDoctors = async (req, res) => {
 export const getDoctorById = async (req, res) => {
   const doctor = await doctorProfileModel
     .findOne({ user: req.params.id, isApproved: true, ...completeProfileFilter })
-    .select('-documents')
+    .select('-documents -documentKeys')
     .populate('user', 'name');
 
   if (!doctor) {
@@ -223,4 +225,87 @@ export const getMyPatients = async (req, res) => {
     patients,
     pagination: buildPaginationMeta({ page, limit, total }),
   });
+};
+
+export const submitVerification = async (req, res) => {
+  const profile = await doctorProfileModel
+    .findOne({ user: req.session.userId })
+    .populate('user', 'name email');
+
+  if (!profile) {
+    return res.status(404).json({ success: false, message: 'Profile not found' });
+  }
+  if (!['not_submitted', 'rejected'].includes(profile.verificationStatus)) {
+    return res.status(400).json({
+      success: false,
+      message: profile.isApproved
+        ? 'Your account is already verified'
+        : 'Your details are already with us for review',
+    });
+  }
+
+  const upload = (field) => req.files?.[field]?.[0];
+  const photoFile = upload('photo');
+
+  if (photoFile && !photoFile.mimetype?.startsWith('image/')) {
+    return res.status(400).json({
+      success: false,
+      message: 'The profile photo must be a JPG or PNG image',
+      errors: [{ field: 'photo', message: 'The profile photo must be a JPG or PNG image' }],
+    });
+  }
+
+  const photo = photoFile?.path ?? profile.photo;
+  const degreeCertificate = upload('degreeCertificate')?.path ?? profile.documents?.degreeCertificate;
+  const registrationCertificate =
+    upload('registrationCertificate')?.path ?? profile.documents?.registrationCertificate;
+
+  const documentKeys = { ...(profile.documentKeys?.toObject?.() ?? profile.documentKeys ?? {}) };
+  for (const field of DOCUMENT_FIELDS) {
+    if (upload(field)) documentKeys[field] = documentKeyFrom(upload(field));
+  }
+
+  const missing = [
+    !photo && { field: 'photo', message: 'Add a profile photo' },
+    !degreeCertificate && { field: 'degreeCertificate', message: 'Attach your degree certificate' },
+    !registrationCertificate && {
+      field: 'registrationCertificate',
+      message: 'Attach your medical council registration certificate',
+    },
+  ].filter(Boolean);
+  if (missing.length > 0) {
+    return res.status(400).json({ success: false, message: missing[0].message, errors: missing });
+  }
+
+  const {
+    specialization, qualification, experienceYears, city, clinicAddress, nmcRegistrationNumber,
+  } = req.body;
+  profile.specialization = specialization;
+  if (qualification !== undefined) profile.qualification = qualification;
+  profile.experienceYears = experienceYears;
+  profile.city = city;
+  profile.clinicAddress = clinicAddress;
+  profile.nmcRegistrationNumber = nmcRegistrationNumber;
+  profile.photo = photo;
+  profile.documents = { degreeCertificate, registrationCertificate };
+  profile.documentKeys = documentKeys;
+  profile.verificationStatus = 'under_review';
+  profile.submittedAt = new Date();
+  profile.rejection = undefined;
+  await profile.save();
+
+  sendEmail({ to: profile.user.email, ...doctorVerificationSubmitted(profile.user.name) });
+
+  res.status(200).json({ success: true, profile });
+};
+
+export const getMyDocumentLink = async (req, res) => {
+  const profile = await doctorProfileModel
+    .findOne({ user: req.user._id })
+    .select('documents documentKeys');
+
+  const url = profile && documentLink(profile, req.params.field);
+  if (!url) return res.status(404).json({ success: false, message: 'That certificate has not been sent yet' });
+
+  res.status(200).json({ success: true, url, expiresInMinutes: LINK_MINUTES });
 };

@@ -5,6 +5,8 @@ import userModel from '../models/user.js';
 import { clinicNow } from '../utils/availableSlotsCheck.js';
 import sendEmail from '../utils/sendEmail.js';
 import { LIVE_STATUSES } from '../utils/appointmentStatus.js';
+import { rejectionLabel } from '../utils/verification.js';
+import { LINK_MINUTES, documentLink } from '../utils/documentLinks.js';
 import {
   appointmentCancelledAccountClosed,
   doctorApproved,
@@ -19,8 +21,9 @@ export const getPendingDoctors = async (req, res) => {
     .find({ role: 'doctor', isActive: false })
     .select('_id');
 
+
   const filter = {
-    isApproved: false,
+    verificationStatus: 'under_review',
     user: { $nin: deactivated.map(u => u._id) },
   };
 
@@ -58,7 +61,13 @@ export const approveDoctor = async (req, res) => {
     });
   }
 
+  if (doctor.verificationStatus !== 'under_review') {
+    return res.status(400).json({ success: false, message: 'This doctor has not sent their details for review' });
+  }
+
   doctor.isApproved = true;
+  doctor.verificationStatus = 'approved';
+  doctor.rejection = undefined;
   await doctor.save();
 
   await notificationModel.create({
@@ -74,45 +83,48 @@ export const approveDoctor = async (req, res) => {
 };
 
 export const rejectDoctor = async (req, res) => {
+  const { reason, note } = req.body;
+
   const doctor = await doctorProfileModel.findById(req.params.id).populate('user', 'name email isActive');
-  if (!doctor) {
+  if (!doctor || !doctor.user) {
     return res.status(404).json({ success: false, message: 'Doctor not found' });
   }
-  const userId = doctor.user?._id;
-
-  // Only a doctor who was never approved can be removed outright: they could
-  // neither sign in nor be booked, so there are no appointments or notifications
-  // to orphan, and deleting frees the email address again.
-  // An approved doctor has history, so they must be deactivated instead.
-  if (doctor.isApproved) {
+  if (doctor.user.isActive === false) {
     return res.status(400).json({
       success: false,
-      message: 'This doctor is already approved. Deactivate the account instead.',
+      message: 'This account is deactivated. Manage it from Users instead.',
     });
   }
-
-  if (doctor.user?.isActive === false) {
-    return res.status(400).json({
-      success: false,
-      message: 'This account is deactivated, not pending. Manage it from Users instead.',
-    });
+  if (doctor.verificationStatus !== 'under_review') {
+    return res.status(400).json({ success: false, message: 'This doctor has not sent their details for review' });
   }
 
-  if (userId && (await appointmentModel.exists({ doctor: userId }))) {
-    return res.status(400).json({
-      success: false,
-      message: 'This doctor has appointment history and cannot be deleted. Deactivate the account instead.',
-    });
-  }
+  doctor.isApproved = false;
+  doctor.verificationStatus = 'rejected';
+  doctor.rejection = { reason, note, at: new Date() };
+  await doctor.save();
 
-  const { name, email } = doctor.user ?? {};
+  const label = rejectionLabel(reason);
+  await notificationModel.create({
+    user: doctor.user._id,
+    message: `Your verification needs a change: ${label}. Fix it and send your details again from your profile.`,
+    type: 'account_approved',
+  });
+  sendEmail({
+    to: doctor.user.email,
+    ...doctorRejected(doctor.user.name, label, note, `${process.env.CLIENT_URL}/doctor/profile`),
+  });
 
-  await doctorProfileModel.findByIdAndDelete(doctor._id);
-  if (userId) await userModel.findByIdAndDelete(userId);
+  res.status(200).json({ success: true, doctor });
+};
 
-  if (email) sendEmail({ to: email, ...doctorRejected(name) });
+export const getDoctorDocumentLink = async (req, res) => {
+  const profile = await doctorProfileModel.findById(req.params.id).select('documents documentKeys');
 
-  res.status(200).json({ success: true, message: 'Doctor rejected successfully' });
+  const url = profile && documentLink(profile, req.params.field);
+  if (!url) return res.status(404).json({ success: false, message: 'That certificate was not sent' });
+
+  res.status(200).json({ success: true, url, expiresInMinutes: LINK_MINUTES });
 };
 
 export const getAllUsers = async (req, res) => {

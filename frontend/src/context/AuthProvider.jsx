@@ -42,6 +42,13 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   }, []);
 
+  const signupDoctor = useCallback(async (payload) => {
+    await authApi.signupDoctor(payload);
+    const data = await authApi.getMe();
+    setUser(data.user);
+    return data.user;
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await authApi.logout();
@@ -57,6 +64,7 @@ export const AuthProvider = ({ children }) => {
     loading,
     login,
     signupPatient,
+    signupDoctor,
     logout,
   };
 

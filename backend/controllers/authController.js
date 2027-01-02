@@ -6,7 +6,7 @@ import patientProfileModel from '../models/patientProfile.js';
 import { regenerateSession } from '../utils/session.js';
 import sendEmail from '../utils/sendEmail.js';
 import {
-  doctorRegistrationReceived,
+  welcomeDoctor,
   newSignIn,
   passwordChanged,
   passwordReset,
@@ -58,14 +58,7 @@ const signupPatient = async (req, res) => {
 
 
 const signupDoctor = async (req, res) => {
-  const { name, email, password, phone, specialization, city, nmcRegistrationNumber } = req.body;
-
-  const degreeCertificate = req.files?.degreeCertificate?.[0]?.path;
-  const registrationCertificate = req.files?.registrationCertificate?.[0]?.path;
-
-  if (!degreeCertificate || !registrationCertificate) {
-    return res.status(400).json({ success: false, message: 'Both documents are required' });
-  }
+  const { name, email, password, phone } = req.body;
 
   const userExists = await userModel.findOne({ email });
   if (userExists) {
@@ -86,28 +79,23 @@ const signupDoctor = async (req, res) => {
   try {
     await doctorProfileModel.create({
       user: doctor._id,
-      specialization,
-      city,
       isApproved: false,
+      verificationStatus: 'not_submitted',
       weeklyAvailability: defaultWeeklyAvailability(),
-      nmcRegistrationNumber,
-      documents: {
-        degreeCertificate,
-        registrationCertificate,
-      },
     });
   } catch (error) {
     await userModel.findByIdAndDelete(doctor._id);
     throw error;
   }
 
-  sendEmail({ to: doctor.email, ...doctorRegistrationReceived(doctor.name) });
+  await regenerateSession(req);
+  req.session.userId = doctor._id;
+  req.session.role = doctor.role;
+  req.session.issuedAt = Date.now();
 
-  // no session here: the doctor can log in only after an admin approves the account
-  res.status(201).json({
-    success: true,
-    message: 'Signed up successfully. Your account is pending admin approval.',
-  });
+  sendEmail({ to: doctor.email, ...welcomeDoctor(doctor.name, `${process.env.CLIENT_URL}/doctor/profile`) });
+
+  res.status(201).json({ success: true, message: 'Doctor signed up successfully' });
 };
 
 
@@ -130,12 +118,6 @@ const login = async (req, res) => {
     return res.status(403).json({ success: false, message: 'This account has been deactivated' });
   }
 
-  if (user.role === 'doctor') {
-    const profile = await doctorProfileModel.findOne({ user: user._id });
-    if (!profile || !profile.isApproved) {
-      return res.status(403).json({ success: false, message: 'Your account is pending admin approval' });
-    }
-  }
 
   // new session id before storing anything in it, see utils/session.js
   await regenerateSession(req);

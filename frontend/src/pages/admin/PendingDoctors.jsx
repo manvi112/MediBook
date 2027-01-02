@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import ConfirmButton from '@/components/common/ConfirmButton';
+import { ExternalLink } from 'lucide-react';
+import RejectDoctorDialog from '@/components/admin/RejectDoctorDialog';
+import PhotoDialog from '@/components/common/PhotoDialog';
+import { openSignedLink } from '@/lib/openLink';
 import EmptyState from '@/components/common/EmptyState';
 import ErrorBanner from '@/components/common/ErrorBanner';
 import PageHeader from '@/components/common/PageHeader';
@@ -24,17 +27,28 @@ const PendingDoctors = () => {
 
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState('');
+  const [rejecting, setRejecting] = useState(null);
 
   const doctors = data?.doctors ?? [];
 
-  const act = async (profileId, action) => {
+  const viewDocument = async (profileId, field) => {
+    setActionError('');
+    try {
+      await openSignedLink(() => adminApi.getDoctorDocumentLink(profileId, field).then(r => r.url));
+    } catch (err) {
+      setActionError(err.message || 'Could not open the certificate');
+    }
+  };
+
+  const act = async (profileId, action, payload) => {
     setBusyId(profileId);
     setActionError('');
 
     try {
       await (action === 'approve'
         ? adminApi.approveDoctor(profileId)
-        : adminApi.rejectDoctor(profileId));
+        : adminApi.rejectDoctor(profileId, payload));
+      setRejecting(null);
       await queryClient.invalidateQueries({ queryKey: queryKeys.admin.allPendingDoctors });
       queryClient.invalidateQueries({ queryKey: queryKeys.doctors.all });
     } catch (err) {
@@ -65,7 +79,7 @@ const PendingDoctors = () => {
       {!loading && !error && doctors.length === 0 && (
         <EmptyState
           title="Queue is empty"
-          body="New doctor registrations appear here for review before they can sign in or take bookings."
+          body="Doctors who send their details for verification appear here. They can take bookings once approved."
         />
       )}
 
@@ -78,6 +92,18 @@ const PendingDoctors = () => {
             return (
               <article key={doctor._id} className="rounded-xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="flex min-w-0 items-center gap-4">
+                  {/* the photo, to compare with the one on the registration certificate */}
+                  {doctor.photo ? (
+                    // click to see it full size
+                    <PhotoDialog src={doctor.photo} alt={`${doctor.user?.name}'s photo`}>
+                      <img src={doctor.photo} alt="" className="size-16 rounded-full border border-border object-cover" />
+                    </PhotoDialog>
+                  ) : (
+                    <span className="flex size-16 shrink-0 items-center justify-center rounded-full border border-dashed border-border text-xs text-muted-foreground">
+                      No photo
+                    </span>
+                  )}
                   <div className="min-w-0">
                     <p className="font-semibold">{doctor.user?.name}</p>
                     <p className="text-sm text-primary">{doctor.specialization}</p>
@@ -85,9 +111,10 @@ const PendingDoctors = () => {
                       {[doctor.user?.email, doctor.user?.phone].filter(Boolean).join(' · ')}
                     </p>
                   </div>
+                  </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Applied {formatDate(doctor.createdAt)}
+                    Sent {formatDate(doctor.submittedAt ?? doctor.createdAt)}
                   </p>
                 </div>
 
@@ -100,26 +127,36 @@ const PendingDoctors = () => {
                     <dt className="text-muted-foreground">Registration no.</dt>
                     <dd className="font-medium">{doctor.nmcRegistrationNumber || 'Not given'}</dd>
                   </div>
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">Experience</dt>
+                    <dd className="font-medium">
+                      {doctor.experienceYears != null ? `${doctor.experienceYears} years` : 'Not given'}
+                    </dd>
+                  </div>
+                  <div className="flex gap-2 sm:col-span-2">
+                    <dt className="shrink-0 text-muted-foreground">Clinic</dt>
+                    <dd className="min-w-0 font-medium">{doctor.clinicAddress || 'Not given'}</dd>
+                  </div>
                 </dl>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   {[
-                    ['Degree certificate', docs.degreeCertificate],
-                    ['Medical council registration certificate', docs.registrationCertificate],
-                  ].map(([label, url]) =>
-                    url ? (
-                      <a
-                        key={label}
-                        href={url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="rounded-lg border border-border px-3.5 py-2 text-sm transition-colors hover:bg-muted"
+                    ['degreeCertificate', 'Degree certificate'],
+                    ['registrationCertificate', 'Medical council registration certificate'],
+                  ].map(([field, label]) =>
+                    docs[field] ? (
+                      <Button
+                        key={field}
+                        variant="outline"
+                        className="h-9 rounded-lg px-3.5"
+                        onClick={() => viewDocument(doctor._id, field)}
                       >
                         {label}
-                      </a>
+                        <ExternalLink aria-hidden="true" />
+                      </Button>
                     ) : (
                       <span
-                        key={label}
+                        key={field}
                         className="rounded-lg border border-dashed border-border px-3.5 py-2 text-sm text-muted-foreground"
                       >
                         {label} missing
@@ -129,14 +166,14 @@ const PendingDoctors = () => {
                 </div>
 
                 <div className="mt-5 flex items-center justify-end gap-2 border-t border-border pt-4">
-                  <ConfirmButton
-                    label="Reject"
-                    confirmLabel="Yes, delete"
-                    title="Reject this application?"
-                    description="The application and its uploaded certificates are removed. They would have to sign up again."
-                    pending={busy}
-                    onConfirm={() => act(doctor._id, 'reject')}
-                  />
+                  <Button
+                    variant="outline"
+                    className="h-8 rounded-lg px-4 text-xs"
+                    disabled={busy}
+                    onClick={() => setRejecting(doctor)}
+                  >
+                    Reject
+                  </Button>
                   <Button
                     className="h-8 rounded-lg px-4 text-xs"
                     disabled={busy}
@@ -150,6 +187,13 @@ const PendingDoctors = () => {
           })}
         </div>
       )}
+
+      <RejectDoctorDialog
+        doctor={rejecting}
+        pending={busyId === rejecting?._id}
+        onClose={() => setRejecting(null)}
+        onReject={(payload) => act(rejecting._id, 'reject', payload)}
+      />
 
       <Pagination
         pagination={data?.pagination}

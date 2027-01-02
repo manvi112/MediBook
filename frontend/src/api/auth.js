@@ -4,8 +4,8 @@ import api from './client';
 export const signupPatient = (payload) =>
   api.post('/auth/signup/patient', payload).then((r) => r.data);
 
-export const signupDoctor = (formData) =>
-  api.post('/auth/signup/doctor', formData).then((r) => r.data);
+export const signupDoctor = (payload) =>
+  api.post('/auth/signup/doctor', payload).then((r) => r.data);
 
 export const login = (payload) =>
   api.post('/auth/login', payload).then((r) => r.data);

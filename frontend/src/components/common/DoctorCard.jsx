@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { BriefcaseMedical, GraduationCap, MapPin } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { BadgeCheck } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -37,12 +38,16 @@ const DoctorCard = ({ doctor }) => {
 
       <div className="flex flex-1 flex-col px-6 pb-6">
         <Avatar className="-mt-9 size-16 ring-4 ring-card">
+          {doctor.photo && <AvatarImage src={doctor.photo} alt="" className="object-cover" />}
           <AvatarFallback className="bg-accent text-lg font-semibold text-accent-foreground">
             {name.charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>
 
-        <p className="mt-3 truncate text-lg font-semibold">{name}</p>
+        <p className="mt-3 flex min-w-0 items-center gap-1.5 text-lg font-semibold">
+          <span className="truncate">{name}</span>
+          <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Verified doctor" />
+        </p>
 
         {doctor.bio && (
           <ClampedText text={doctor.bio} className="mt-1 text-sm leading-relaxed text-muted-foreground" />
